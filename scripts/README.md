@@ -4,6 +4,7 @@
 |---|---|---|
 | `init-develop-environment.{sh,ps1,mk}` | Bootstrap máy dev và toàn bộ target Make | `Makefile`, CI `framework` |
 | `dev-stack.sh` | Bật/dừng cả stack dev không CVAT, `refresh` nạp lại code sửa từ Windows | `make up`, `make down`, `make refresh`, `make status` |
+| `demo/demo.{sh,ps1}` | Bật/dừng demo LabelX + CVAT v2.77.0 (kèm detector CPU với `--detector`) trong WSL; tự tạo admin LabelX/CVAT và PAT CVAT chỉ đọc cho demo local | Thủ công: `powershell -File scripts\demo\demo.ps1 start` (Windows) hoặc `bash scripts/demo/demo.sh start` (WSL) |
 | `validate-framework.py`, `kit_html.py` | Kiểm cấu trúc agentic-sdlc-kit (`.agent/`, `docs/`); đường dẫn cố định theo kit | `make validate-kit`, CI |
 | `ci/` | Quality gate, render test plan, kiểm file riêng của agent, xuất evidence (+ `ci/tests/`) | `ci.yml`, `cd.yml`, `phase-testing.yml` |
 | `development/` | Môi trường dev, CVAT local, nạp dữ liệu mẫu, audit annotation, `m03_readiness.py` (+ `development/tests/`) | `make cvat-*`, `make env`, CI |
