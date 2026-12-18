@@ -6,9 +6,9 @@ import { CalibrationBody, CalibrationHeader } from '@/components/calibration/Cal
 
 import { canAccessCalibration } from '@/lib/auth/roles';
 
-// Performance Evaluation đã nối API (MBE-01): kiểm thử ở PerformanceEvaluation.test.tsx.
+// Đánh giá hiệu quả đã nối API (MBE-01): kiểm thử ở PerformanceEvaluation.test.tsx.
 
-describe('Audit Sampling', () => {
+describe('Lấy mẫu kiểm toán', () => {
   it('switches between random and risk streams', () => {
     render(<><AuditSamplingHeader /><AuditSamplingBody /></>);
     expect(screen.getByText('20261004')).toBeTruthy();

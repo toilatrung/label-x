@@ -3,7 +3,7 @@
 import React from 'react';
 import type { Dataset } from '@/lib/snapshots/api';
 import { runStatusLabel } from '@/lib/execution/api';
-import { formatCount, formatDateTime } from '@/lib/format';
+import { useI18n } from '@/lib/i18n';
 import {
   gateBadge,
   gateCondition,
@@ -43,6 +43,7 @@ const PlusIcon = () => (
  * - Coverage, Gate: GET /api/runs/{id}/gate/
  */
 export function DatasetHomeRow({ dataset, isSelected, onSelect, onOpen }: DatasetHomeRowProps) {
+  const { t, formatNumber: formatCount, formatDateTime } = useI18n();
   const tasks = useDatasetTasks(dataset.id);
   const summaries = useDatasetSummaries();
   const summary = summaries.data?.find((row) => row.dataset_id === dataset.id);
@@ -65,8 +66,8 @@ export function DatasetHomeRow({ dataset, isSelected, onSelect, onOpen }: Datase
   const badge = gateBadge(gate.data?.status);
   const noRun = summaries.isSuccess && runId === null;
   const action = noRun
-    ? { href: '/analysis', tip: 'Tạo snapshot đầu tiên', icon: <PlusIcon /> }
-    : { href: '/?view=summary', tip: 'Tiếp tục làm việc với Dataset này', icon: <ArrowIcon /> };
+    ? { href: '/analysis', tip: t('overview.row.createFirstSnapshot'), icon: <PlusIcon /> }
+    : { href: '/?view=summary', tip: t('overview.row.continue'), icon: <ArrowIcon /> };
   const pending = <span className="lx-subtle">…</span>;
 
   return (
@@ -85,7 +86,7 @@ export function DatasetHomeRow({ dataset, isSelected, onSelect, onOpen }: Datase
       <td>
         <div className="lx-cell__main">
           {dataset.name}
-          {isSelected && <span className="lx-hint"> · Đang chọn</span>}
+          {isSelected && <span className="lx-hint"> · {t('overview.row.selected')}</span>}
         </div>
         <div className="lx-cell__sub">CVAT project #{dataset.cvat_project_id}</div>
       </td>
@@ -98,17 +99,17 @@ export function DatasetHomeRow({ dataset, isSelected, onSelect, onOpen }: Datase
           <>
             <span className="lx-mono">#{run.id}</span>{' '}
             <span className={`lx-badge${runStatusTone(run.status) ? ` lx-badge--${runStatusTone(run.status)}` : ''}`}>
-              {runStatusLabel[run.status] ?? run.status}
+              {t(runStatusLabel[run.status])}
             </span>
             <div className="lx-cell__sub">{formatDateTime(run.created_at)}</div>
           </>
         ) : noRun ? (
-          <span className="lx-subtle">Chưa có Quality Control Run</span>
+          <span className="lx-subtle">{t('overview.row.noRun')}</span>
         ) : <span className="lx-subtle">—</span>}
         {failed.length > 0 && (
           <div className="lx-cell__sub" role="alert">
-            <span className="lx-text-danger">Không tải được số liệu.</span>{' '}
-            <button type="button" className="lx-btn lx-btn--sm" onClick={retry}>Thử lại</button>
+            <span className="lx-text-danger">{t('overview.row.loadFailed')}</span>{' '}
+            <button type="button" className="lx-btn lx-btn--sm" onClick={retry}>{t('overview.row.retry')}</button>
           </div>
         )}
       </td>
@@ -120,7 +121,7 @@ export function DatasetHomeRow({ dataset, isSelected, onSelect, onOpen }: Datase
       </td>
       <td>
         {runId !== null && gate.isPending ? pending : (
-          <span className={`lx-badge${badge.tone ? ` lx-badge--${badge.tone}` : ''}`}>{badge.label}</span>
+          <span className={`lx-badge${badge.tone ? ` lx-badge--${badge.tone}` : ''}`}>{t(badge.labelKey)}</span>
         )}
       </td>
       <td className="r">

@@ -688,3 +688,11 @@ button.lx-menu__item { width: 100%; background: transparent; border: 0; font-fam
   .lx-progress--active::after, .lx-progress--indeterminate.lx-progress--active > i { animation: none; }
   .lx-progress--indeterminate > i { transform: none; }
 }
+
+/* ---- Language switcher (dark surfaces: top navigation, login) ---- */
+.lx-lang { flex: none; border-color: rgba(255,255,255,.45); }
+.lx-lang button { padding: 3px 9px; color: rgba(255,255,255,.82); }
+.lx-lang button:hover { background: rgba(255,255,255,.12); color: #fff; }
+.lx-lang button[aria-pressed="true"] { background: #fff; color: var(--primary); }
+.lx-lang button:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
+.lx-topnav .lx-lang { margin-left: auto; margin-right: -16px; }

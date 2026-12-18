@@ -13,7 +13,8 @@ import { ReviewCanvas } from './ReviewCanvas';
 import { ReviewEvidenceTable } from './ReviewEvidenceTable';
 import { ReviewIssueAssessment, annotationForIssue, guidelineRuleForIssue, isUnmatchedAnnotation } from './ReviewIssueAssessment';
 import { ReviewGuidelineLookup } from './ReviewGuidelineLookup';
-import { ReviewDecisionForm, ISSUE_STATE_LABELS } from './ReviewDecisionForm';
+import { ReviewDecisionForm, issueStateLabel } from './ReviewDecisionForm';
+import { DEFAULT_LOCALE, makeT, translate, useI18n, type MessageKey, type TFunction } from '@/lib/i18n';
 import { ReviewManualIssueModal } from './ReviewManualIssueModal';
 import { ReviewSimilarCases } from './ReviewSimilarCases';
 import { DecisionCaseLookup } from '@/components/escalations/DecisionCaseLookup';
@@ -30,10 +31,10 @@ type LeaseGrant = components['schemas']['LeaseGrant'];
 type BBox = components['schemas']['BBox'];
 type ObjectRef = components['schemas']['ObjectRef'];
 
-const SEVERITY_LABELS: Record<string, string> = {
-  critical: 'Cao',
-  medium: 'Trung bình',
-  minor: 'Nhẹ',
+const SEVERITY_LABEL_KEYS: Record<string, MessageKey> = {
+  critical: 'review.workspace.severity.critical',
+  medium: 'review.workspace.severity.medium',
+  minor: 'review.workspace.severity.minor',
 };
 
 export interface ReviewWorkspaceProps {
@@ -63,7 +64,8 @@ export interface ReviewWorkspaceProps {
  */
 export function resolveAnchorPolicy(
   propPolicy: string | null | undefined,
-  issues: Issue[]
+  issues: Issue[],
+  t: TFunction = makeT(DEFAULT_LOCALE)
 ): { policy: string | null; error?: string } {
   const SUPPORTED_POLICY = 'anchor-v1';
 
@@ -72,7 +74,7 @@ export function resolveAnchorPolicy(
     if (trimmed !== SUPPORTED_POLICY) {
       return {
         policy: null,
-        error: `Chính sách neo "${trimmed}" không được hỗ trợ (chỉ hỗ trợ ${SUPPORTED_POLICY}).`,
+        error: t('review.workspace.anchor.unsupported', { policy: trimmed, supported: SUPPORTED_POLICY }),
       };
     }
     if (issues.length > 0) {
@@ -80,7 +82,7 @@ export function resolveAnchorPolicy(
       if (conflicting) {
         return {
           policy: null,
-          error: 'Xung đột chính sách neo: Context policy khác với policy của các issue hiện tại.',
+          error: t('review.workspace.anchor.contextConflict'),
         };
       }
     }
@@ -91,7 +93,7 @@ export function resolveAnchorPolicy(
   if (!issues || issues.length === 0) {
     return {
       policy: null,
-      error: 'Tạo issue thủ công tạm khoá: thiếu phiên bản chính sách neo đã duyệt (frame chưa có issue để lấy phiên bản).',
+      error: t('review.workspace.anchor.noIssues'),
     };
   }
 
@@ -99,7 +101,7 @@ export function resolveAnchorPolicy(
   if (!firstPolicy || firstPolicy !== SUPPORTED_POLICY) {
     return {
       policy: null,
-      error: `Tạo issue thủ công tạm khoá: thiếu phiên bản chính sách neo đã duyệt (server: ${firstPolicy || 'chưa có'}).`,
+      error: t('review.workspace.anchor.serverPolicy', { policy: firstPolicy || t('review.workspace.anchor.none') }),
     };
   }
 
@@ -107,7 +109,7 @@ export function resolveAnchorPolicy(
   if (!allMatch) {
     return {
       policy: null,
-      error: 'Tạo issue thủ công tạm khoá: thiếu phiên bản chính sách neo đã duyệt (xung đột phiên bản chính sách).',
+      error: t('review.workspace.anchor.versionConflict'),
     };
   }
 
@@ -131,6 +133,7 @@ export function ReviewWorkspace({
   onLeaseUpdated,
   onLeaseConflict,
 }: ReviewWorkspaceProps) {
+  const { t } = useI18n();
   const { session, datasetId: authDatasetId } = useAuth();
   const effectiveDatasetId = datasetId ?? authDatasetId ?? null;
   const currentUserId = session?.user?.id ?? null;
@@ -155,7 +158,7 @@ export function ReviewWorkspace({
   }, []);
   const navigateFrame = (navigate?: () => void) => {
     if (!navigate || navigationPending || decisionBusy) return;
-    if (decisionDirty && !window.confirm('Bạn có nội dung quyết định chưa lưu. Bỏ nội dung chưa lưu để chuyển frame?')) return;
+    if (decisionDirty && !window.confirm(t('review.workspace.confirm.discard'))) return;
     navigate();
   };
 
@@ -253,7 +256,7 @@ export function ReviewWorkspace({
   );
   const [revisionLoading, setRevisionLoading] = useState<boolean>(false);
   const [revisionError, setRevisionError] = useState<string | null>(null);
-  const [revisionUnavailableReason, setRevisionUnavailableReason] = useState<string | null>(null);
+  const [revisionNoAccess, setRevisionNoAccess] = useState<boolean>(false);
 
   const revReqSeq = useRef<number>(0);
   const revAbortCtrlRef = useRef<AbortController | null>(null);
@@ -281,7 +284,7 @@ export function ReviewWorkspace({
     setResolvedRevision(snapshotRevision?.trim() || null);
     setRevisionLoading(false);
     setRevisionError(null);
-    setRevisionUnavailableReason(null);
+    setRevisionNoAccess(false);
   } else if (prevUserId === null && currentUserId !== null) {
     setPrevUserId(currentUserId);
     setLoading(true);
@@ -375,13 +378,13 @@ export function ReviewWorkspace({
           const code = detail?.code || 'FORBIDDEN';
           setForbiddenCode(code);
           if (code === 'SELF_REVIEW_FORBIDDEN') {
-            setErrorMsg('Bạn không được review annotation do chính mình thực hiện (Anti-self-review FR-REV-03).');
+            setErrorMsg(translate('review.workspace.frame.selfReview'));
           } else if (code === 'IDENTITY_MAPPING_MISSING') {
-            setErrorMsg('Tài khoản của bạn chưa được liên kết định danh CVAT (IDENTITY_MAPPING_MISSING).');
+            setErrorMsg(translate('review.workspace.frame.identityMissing'));
           } else if (code === 'OUT_OF_SCOPE') {
-            setErrorMsg('Dataset nằm ngoài phạm vi được cấp quyền của bạn (OUT_OF_SCOPE).');
+            setErrorMsg(translate('review.workspace.frame.outOfScope'));
           } else {
-            setErrorMsg(detail?.message || 'Bạn không có quyền kiểm tra khung hình này (403 Forbidden).');
+            setErrorMsg(detail?.message || translate('review.workspace.frame.forbidden'));
           }
           setLoading(false);
           return;
@@ -389,19 +392,19 @@ export function ReviewWorkspace({
 
         if (error || !frameData) {
           const detail = readErrorDetail(error);
-          setErrorMsg(detail?.message || 'Không thể tải thông tin khung hình và danh sách issue từ máy chủ.');
+          setErrorMsg(detail?.message || translate('review.workspace.frame.loadFailed'));
           setLoading(false);
           return;
         }
 
         // Validate frame response id and run binding against queue grant
         if (frameData.frame.id !== targetFrameId) {
-          setErrorMsg(`Dữ liệu khung hình không khớp: API trả về frame #${frameData.frame.id} thay vì #${targetFrameId}.`);
+          setErrorMsg(translate('review.workspace.frame.idMismatch', { actual: frameData.frame.id, expected: targetFrameId }));
           setLoading(false);
           return;
         }
         if (runId != null && frameData.frame.run_id !== runId) {
-          setErrorMsg(`Dữ liệu khung hình không thuộc run đang chọn: Run #${frameData.frame.run_id} khác với Run #${runId}.`);
+          setErrorMsg(translate('review.workspace.frame.runMismatch', { actual: frameData.frame.run_id, expected: runId }));
           setLoading(false);
           return;
         }
@@ -423,7 +426,7 @@ export function ReviewWorkspace({
         ) {
           return;
         }
-        setErrorMsg(`Lỗi mạng khi tải dữ liệu khung hình: ${err instanceof Error ? err.message : 'Lỗi kết nối'}`);
+        setErrorMsg(translate('review.workspace.frame.network', { detail: err instanceof Error ? err.message : translate('review.workspace.net.connection') }));
         setLoading(false);
       });
   }, [runId]);
@@ -465,24 +468,22 @@ export function ReviewWorkspace({
       setResolvedRevision(directRevision);
       setRevisionLoading(false);
       setRevisionError(null);
-      setRevisionUnavailableReason(null);
+      setRevisionNoAccess(false);
     } else if (!isEligibleRoleForSnapshot) {
       setResolvedRevision(null);
       setRevisionLoading(false);
       setRevisionError(null);
-      setRevisionUnavailableReason(
-        'Chưa có revision của Snapshot đã xác thực: tài khoản Reviewer chưa được cấp quyền đọc Snapshot từ server. Quyết định review tạm khoá.'
-      );
+      setRevisionNoAccess(true);
     } else if (boundRunId) {
       setResolvedRevision(null);
       setRevisionLoading(true);
       setRevisionError(null);
-      setRevisionUnavailableReason(null);
+      setRevisionNoAccess(false);
     } else {
       setResolvedRevision(null);
       setRevisionLoading(false);
       setRevisionError(null);
-      setRevisionUnavailableReason(null);
+      setRevisionNoAccess(false);
     }
   }
 
@@ -516,20 +517,20 @@ export function ReviewWorkspace({
         }
 
         if (runErr || !runData) {
-          setRevisionError('Không thể tải thông tin Run để lấy snapshot_id.');
+          setRevisionError(translate('review.workspace.rev.runLoadFailed'));
           setRevisionLoading(false);
           return;
         }
 
         if (runData.id !== boundRunId) {
-          setRevisionError(`Dữ liệu Run trả về id #${runData.id} không khớp với Run #${boundRunId}.`);
+          setRevisionError(translate('review.workspace.rev.runIdMismatch', { actual: runData.id, expected: boundRunId }));
           setRevisionLoading(false);
           return;
         }
 
         const snapshotId = runData.snapshot_id;
         if (!snapshotId) {
-          setRevisionError(`Run #${boundRunId} không có snapshot_id.`);
+          setRevisionError(translate('review.workspace.rev.noSnapshotId', { run: boundRunId }));
           setRevisionLoading(false);
           return;
         }
@@ -548,32 +549,32 @@ export function ReviewWorkspace({
         }
 
         if (snapErr || !snapData) {
-          setRevisionError(`Không thể tải thông tin snapshot #${snapshotId}.`);
+          setRevisionError(translate('review.workspace.rev.snapLoadFailed', { id: snapshotId }));
           setRevisionLoading(false);
           return;
         }
 
         if (snapData.id !== snapshotId) {
-          setRevisionError(`Mã snapshot không khớp: #${snapData.id} thay vì #${snapshotId}.`);
+          setRevisionError(translate('review.workspace.rev.snapIdMismatch', { actual: snapData.id, expected: snapshotId }));
           setRevisionLoading(false);
           return;
         }
 
         if (effectiveDatasetId !== null && snapData.dataset_id !== effectiveDatasetId) {
-          setRevisionError(`Snapshot #${snapshotId} thuộc dataset #${snapData.dataset_id}, không khớp với dataset #${effectiveDatasetId}.`);
+          setRevisionError(translate('review.workspace.rev.datasetMismatch', { snapshot: snapshotId, actual: snapData.dataset_id, expected: effectiveDatasetId }));
           setRevisionLoading(false);
           return;
         }
 
         if (snapData.status !== 'locked') {
-          setRevisionError(`Snapshot #${snapshotId} chưa ở trạng thái locked (trạng thái: ${snapData.status}).`);
+          setRevisionError(translate('review.workspace.rev.notLocked', { id: snapshotId, status: snapData.status }));
           setRevisionLoading(false);
           return;
         }
 
         const revHash = snapData.revision_hash?.trim();
         if (!revHash) {
-          setRevisionError(`Snapshot #${snapshotId} đã khóa nhưng thiếu revision_hash.`);
+          setRevisionError(translate('review.workspace.rev.noHash', { id: snapshotId }));
           setRevisionLoading(false);
           return;
         }
@@ -589,7 +590,7 @@ export function ReviewWorkspace({
         ) {
           return;
         }
-        setRevisionError(`Lỗi kết nối khi lấy revision snapshot: ${err instanceof Error ? err.message : 'Lỗi mạng'}`);
+        setRevisionError(translate('review.workspace.rev.network', { detail: err instanceof Error ? err.message : translate('review.workspace.net.generic') }));
         setRevisionLoading(false);
       }
     })();
@@ -611,7 +612,7 @@ export function ReviewWorkspace({
   // Complete frame action
   const handleCompleteFrame = async () => {
     if (!lease || isMutationBlocked) {
-      setCompleteError('Không thể hoàn tất review: Chế độ xem hoặc lease không hợp lệ.');
+      setCompleteError(t('review.workspace.complete.invalidState'));
       return;
     }
 
@@ -646,7 +647,9 @@ export function ReviewWorkspace({
         setUndecidedIssueIds(undecided);
         setCompleteError(
           detail?.message ||
-            `Không thể hoàn tất: Còn ${undecided.length > 0 ? undecided.length : 'một số'} issue chưa có quyết định.`
+            (undecided.length > 0
+              ? t('review.workspace.complete.undecided', { count: undecided.length })
+              : t('review.workspace.complete.undecidedSome'))
         );
         return;
       }
@@ -656,16 +659,16 @@ export function ReviewWorkspace({
         if (detail?.code === 'LEASE_CONFLICT') {
           const apiErr = new ApiRequestError(409, error, response.headers);
           handleLeaseConflict(apiErr);
-          setCompleteError('Xung đột lease (409 Conflict - LEASE_CONFLICT): Quyền giữ frame đã hết hạn trong lúc hoàn tất.');
+          setCompleteError(t('review.workspace.complete.leaseConflict'));
         } else {
-          setCompleteError(detail?.message || 'Xung đột khi hoàn tất khung hình (409 Conflict).');
+          setCompleteError(detail?.message || t('review.workspace.complete.conflict'));
         }
         return;
       }
 
       if (error || !resData) {
         const detail = readErrorDetail(error);
-        setCompleteError(detail?.message || 'Lỗi máy chủ khi hoàn tất review khung hình.');
+        setCompleteError(detail?.message || t('review.workspace.complete.serverError'));
         return;
       }
 
@@ -675,7 +678,7 @@ export function ReviewWorkspace({
       onFrameCompleted?.();
     } catch {
       if (isCurrentContext()) {
-        setCompleteError('Lỗi kết nối khi gửi yêu cầu hoàn tất review.');
+        setCompleteError(t('review.workspace.complete.network'));
       }
     } finally {
       if (isCurrentContext()) {
@@ -712,7 +715,7 @@ export function ReviewWorkspace({
   if (loading) {
     return (
       <div className="lx-card lx-card__body lx-state--center">
-        <p className="lx-muted">Đang tải dữ liệu khung hình và issue...</p>
+        <p className="lx-muted">{t('review.workspace.loading')}</p>
       </div>
     );
   }
@@ -721,21 +724,21 @@ export function ReviewWorkspace({
     return (
       <div className="lx-callout lx-callout--spaced" role="alert">
         <span className="lx-callout__text">
-          <b>Truy cập bị chặn ({forbiddenCode || 'Lỗi'}):</b> {errorMsg}
+          <b>{t('review.workspace.blocked.title', { code: forbiddenCode || t('review.workspace.blocked.errorCode') })}</b> {errorMsg}
         </span>
         <div className="lx-row lx-mt-3">
           {!forbiddenCode && (
             <button onClick={retryLoad} className="lx-btn">
-              Thử lại
+              {t('review.workspace.retry')}
             </button>
           )}
           {onBackToQueue ? (
             <button type="button" onClick={onBackToQueue} className="lx-btn">
-              Về danh sách hàng đợi
+              {t('review.workspace.backToList')}
             </button>
           ) : (
             <Link href="/review" className="lx-btn">
-              Về danh sách hàng đợi
+              {t('review.workspace.backToList')}
             </Link>
           )}
         </div>
@@ -746,9 +749,9 @@ export function ReviewWorkspace({
   if (!data) {
     return (
       <div className="lx-callout lx-callout--spaced" role="alert">
-        <span className="lx-callout__text">Không tìm thấy dữ liệu khung hình.</span>
+        <span className="lx-callout__text">{t('review.workspace.notFound')}</span>
         <button onClick={retryLoad} className="lx-btn lx-mt-3">
-          Thử lại
+          {t('review.workspace.retry')}
         </button>
       </div>
     );
@@ -769,8 +772,10 @@ export function ReviewWorkspace({
   // Resolve anchor policy
   const { policy: effectivePolicy, error: policyError } = resolveAnchorPolicy(
     anchorPolicyVersion ?? data.anchor_policy_version,
-    data.anchor_policy_version ? issues.filter(issue => issue.origin === 'reviewer') : issues
+    data.anchor_policy_version ? issues.filter(issue => issue.origin === 'reviewer') : issues,
+    t
   );
+  const revisionUnavailableReason = revisionNoAccess ? t('review.workspace.rev.noReadAccess') : null;
 
   return (
     <div className="lx-stack lx-gap-4">
@@ -778,11 +783,11 @@ export function ReviewWorkspace({
       {isReadOnly && (
         <div className="lx-callout lx-callout--info lx-callout--neutral" role="status">
           <span className="lx-callout__text lx-text-ink">
-            <b>Chế độ chỉ xem:</b> Frame được mở trực tiếp, không đi từ hàng đợi Review Queues nên chưa có lease. Bạn xem được hình ảnh, annotation và bằng chứng nhưng không lưu quyết định hoặc hoàn tất frame.
+            <b>{t('review.workspace.readonly.label')}</b> {t('review.workspace.readonly.body')}
             {data.lease && currentUserId !== null && data.lease.holder_user_id === currentUserId
-              ? ' Máy chủ ghi nhận bạn đang giữ lease của frame này: nhận lại frame từ hàng đợi để tiếp tục review.'
+              ? t('review.workspace.readonly.heldByMe')
               : data.lease
-                ? ' Frame đang được một người review khác giữ.'
+                ? t('review.workspace.readonly.heldByOther')
                 : ''}
           </span>
         </div>
@@ -792,10 +797,10 @@ export function ReviewWorkspace({
       {!isReadOnly && (isExpired || isHolderMismatch || leaseError || forcedLeaseInvalidated) && (
         <div className="lx-callout lx-callout--warning" role="alert">
           <span className="lx-callout__text lx-text-warning">
-            <b>Cảnh báo Lease:</b> {leaseError || 'Xung đột lease (409 Conflict): Quyền giữ frame đã hết hạn hoặc thuộc người khác.'} Quyền ghi đã bị khóa để bảo toàn dữ liệu. Các quyết định đã lưu trên server trước đó vẫn được giữ nguyên.
+            <b>{t('review.workspace.lease.warnLabel')}</b> {leaseError || t('review.workspace.lease.conflictDefault')} {t('review.workspace.lease.lockedNote')}
           </span>
           <button onClick={renewLease} className="lx-btn lx-btn--sm lx-ml-3">
-            Thử gia hạn lease
+            {t('review.workspace.lease.renew')}
           </button>
         </div>
       )}
@@ -804,10 +809,10 @@ export function ReviewWorkspace({
       {isCompleted && (
         <div className="lx-callout lx-callout--info lx-callout--success" role="status">
           <span className="lx-callout__text lx-text-success">
-            Khung hình đã hoàn tất kiểm tra review thành công. Lease đã được trả lại.
+            {t('review.workspace.complete.done')}
           </span>
           <Link href="/review" className="lx-btn lx-btn--sm lx-ml-3">
-            Về hàng đợi
+            {t('review.workspace.page.backToQueue')}
           </Link>
         </div>
       )}
@@ -818,14 +823,14 @@ export function ReviewWorkspace({
           <span className="lx-callout__text">{completeError}</span>
           {undecidedIssueIds.length > 0 && (
             <div className="lx-row lx-gap-2 lx-mt-2">
-              <span className="lx-subtle lx-text-12">Chuyển đến issue chưa quyết định:</span>
+              <span className="lx-subtle lx-text-12">{t('review.workspace.complete.gotoUndecided')}</span>
               {undecidedIssueIds.map((uId) => (
                 <button
                   key={`undecided-${uId}`}
                   className="lx-btn lx-btn--sm"
                   onClick={() => setSelectedIssueId(uId)}
                 >
-                  Issue #{uId}
+                  {t('review.workspace.issueNumber', { id: uId })}
                 </button>
               ))}
             </div>
@@ -837,45 +842,45 @@ export function ReviewWorkspace({
       <div className="lx-ws lx-ws--reference">
         <div className="lx-ws__main">
           {/* Stage Viewport */}
-          <section className="lx-stage" aria-label="Khung hình annotation từ CVAT">
+          <section className="lx-stage" aria-label={t('review.workspace.stage.aria')}>
             {/* Stage Controls Bar */}
             <div className="lx-stage__bar">
               {/* Mode switch */}
-              <div className="lx-segment" role="group" aria-label="Chế độ review">
+              <div className="lx-segment" role="group" aria-label={t('review.workspace.mode.aria')}>
                 <button
                   type="button"
                   aria-pressed={reviewMode === 'issue'}
                   onClick={() => setReviewMode('issue')}
                 >
-                  Issue Review
+                  {t('review.workspace.mode.issue')}
                 </button>
                 <button
                   type="button"
                   aria-pressed={reviewMode === 'frame'}
                   onClick={() => setReviewMode('frame')}
                 >
-                  Frame Review
+                  {t('review.workspace.mode.frame')}
                 </button>
               </div>
 
               {/* Frame metadata */}
               <span>
-                Frame <b className="lx-num">{String(data.frame.frame_key.frame_number).padStart(5, '0')}</b> · Task #{data.frame.frame_key.cvat_task_id}{runId != null ? ` · Run #${runId}` : ''}
+                {t('review.workspace.meta.frame')} <b className="lx-num">{String(data.frame.frame_key.frame_number).padStart(5, '0')}</b> · {t('review.workspace.meta.task', { id: data.frame.frame_key.cvat_task_id })}{runId != null ? ` · ${t('review.workspace.meta.run', { id: runId })}` : ''}
               </span>
 
               {/* Lease countdown & manual renew while valid (follow-up-22) */}
               {lease && !isExpired && !forcedLeaseInvalidated && (
                 <span className="lx-row lx-gap-2 lx-items-center">
                   <span className={`lx-subtle ${remainingSeconds < 60 ? 'lx-text-warning' : 'lx-stage__muted'}`}>
-                    · Lease: {Math.floor(remainingSeconds / 60)}:{String(remainingSeconds % 60).padStart(2, '0')}
+                    · {t('review.workspace.lease.remaining', { time: `${Math.floor(remainingSeconds / 60)}:${String(remainingSeconds % 60).padStart(2, '0')}` })}
                   </span>
                   <button
                     type="button"
                     onClick={renewLease}
                     className="lx-btn lx-btn--ghost lx-btn--sm lx-btn--xs"
-                    title="Gia hạn lease thủ công trong khi vẫn còn hiệu lực"
+                    title={t('review.workspace.lease.renewTitle')}
                   >
-                    Thử gia hạn lease
+                    {t('review.workspace.lease.renew')}
                   </button>
                 </span>
               )}
@@ -889,7 +894,7 @@ export function ReviewWorkspace({
                   checked={showAnnotations}
                   onChange={(e) => setShowAnnotations(e.target.checked)}
                 />
-                <span>Annotation hiện tại</span>
+                <span>{t('review.workspace.layer.annotations')}</span>
               </label>
               <label className="lx-check">
                 <input
@@ -897,7 +902,7 @@ export function ReviewWorkspace({
                   checked={showPredictions}
                   onChange={(e) => setShowPredictions(e.target.checked)}
                 />
-                <span>Đề xuất mô hình</span>
+                <span>{t('review.workspace.layer.predictions')}</span>
               </label>
 
               {/* Zoom controls */}
@@ -906,7 +911,7 @@ export function ReviewWorkspace({
                   type="button"
                   className="lx-ghostbtn"
                   onClick={() => setZoom((z) => Math.min(5, Number((z + 0.25).toFixed(2))))}
-                  title="Phóng to"
+                  title={t('review.workspace.zoom.in')}
                 >
                   +
                 </button>
@@ -917,7 +922,7 @@ export function ReviewWorkspace({
                   type="button"
                   className="lx-ghostbtn"
                   onClick={() => setZoom((z) => Math.max(0.5, Number((z - 0.25).toFixed(2))))}
-                  title="Thu nhỏ"
+                  title={t('review.workspace.zoom.out')}
                 >
                   -
                 </button>
@@ -928,9 +933,9 @@ export function ReviewWorkspace({
                     setZoom(1);
                     setPan({ x: 0, y: 0 });
                   }}
-                  title="Đặt lại zoom và vị trí"
+                  title={t('review.workspace.zoom.resetTitle')}
                 >
-                  Reset
+                  {t('review.workspace.zoom.reset')}
                 </button>
               </div>
 
@@ -942,11 +947,11 @@ export function ReviewWorkspace({
                   rel="noopener noreferrer"
                   className="lx-ghostbtn lx-link--plain"
                 >
-                  Mở trong CVAT ↗
+                  {t('review.workspace.cvat.open')}
                 </a>
               ) : (
                 <span className="lx-subtle lx-text-11">
-                  CVAT link chưa khả dụng
+                  {t('review.workspace.cvat.unavailable')}
                 </span>
               )}
             </div>
@@ -990,21 +995,21 @@ export function ReviewWorkspace({
                 className="lx-ghostbtn"
                 disabled={!onPreviousFrame || navigationPending || decisionBusy || isCompleting || manualModalOpen}
                 onClick={() => navigateFrame(onPreviousFrame)}
-                title="Chuyển đến frame trước trong danh sách kiểm tra"
+                title={t('review.workspace.nav.prevFrameTitle')}
               >
-                ‹ Frame trước
+                {t('review.workspace.nav.prevFrame')}
               </button>
               <button
                 type="button"
                 className="lx-ghostbtn"
                 disabled={!onNextFrame || navigationPending || decisionBusy || isCompleting || manualModalOpen}
                 onClick={() => navigateFrame(onNextFrame)}
-                title="Chuyển đến frame sau trong danh sách kiểm tra"
+                title={t('review.workspace.nav.nextFrameTitle')}
               >
-                Frame sau ›
+                {t('review.workspace.nav.nextFrame')}
               </button>
-              {framePosition && <span className="lx-subtle" aria-live="polite">Frame {framePosition}</span>}
-              {navigationPending && <span role="status">Đang chuyển frame…</span>}
+              {framePosition && <span className="lx-subtle" aria-live="polite">{t('review.workspace.nav.framePosition', { position: framePosition })}</span>}
+              {navigationPending && <span role="status">{t('review.workspace.nav.switching')}</span>}
 
               <span className="lx-subtle lx-ws__sep">|</span>
 
@@ -1016,9 +1021,9 @@ export function ReviewWorkspace({
                 onClick={() => {
                   if (currentIssueIndex > 0) setSelectedIssueId(issues[currentIssueIndex - 1].id);
                 }}
-                title="Chuyển đến issue trước trong cùng khung hình"
+                title={t('review.workspace.nav.prevIssueTitle')}
               >
-                ‹ Issue trước
+                {t('review.workspace.nav.prevIssue')}
               </button>
               <button
                 type="button"
@@ -1027,9 +1032,9 @@ export function ReviewWorkspace({
                 onClick={() => {
                   if (currentIssueIndex < issues.length - 1) setSelectedIssueId(issues[currentIssueIndex + 1].id);
                 }}
-                title="Chuyển đến issue tiếp theo trong cùng khung hình"
+                title={t('review.workspace.nav.nextIssueTitle')}
               >
-                Issue tiếp ›
+                {t('review.workspace.nav.nextIssue')}
               </button>
 
               <span className="lx-grow" />
@@ -1037,16 +1042,16 @@ export function ReviewWorkspace({
               {reviewMode === 'frame' ? (
                 <span>
                   {effectivePolicy
-                    ? 'Nhấn vào đối tượng trên ảnh hoặc kéo vẽ vùng để tạo issue thủ công.'
-                    : (policyError || 'Tạo issue thủ công tạm khoá: thiếu phiên bản chính sách neo (anchor-v1) đã duyệt.')}
+                    ? t('review.workspace.hint.manual')
+                    : (policyError || t('review.workspace.hint.manualLocked'))}
                 </span>
               ) : (
-                <span>Vàng: annotation đang kiểm tra · Xanh: detector · Tím: VLM · Các vùng khác được làm mờ</span>
+                <span>{t('review.workspace.hint.legend')}</span>
               )}
             </div>
           </section>
 
-          <section className="lx-ws__review" aria-label="Quyết định review frame">
+          <section className="lx-ws__review" aria-label={t('review.workspace.review.aria')}>
             {activeIssue && (
               <ReviewDecisionForm
                 issue={activeIssue}
@@ -1078,14 +1083,14 @@ export function ReviewWorkspace({
                 disabled={isCompleting || isMutationBlocked || navigationPending || decisionBusy}
                 onClick={handleCompleteFrame}
               >
-                {isCompleting ? 'Đang hoàn tất...' : 'Hoàn tất review frame'}
+                {isCompleting ? t('review.workspace.complete.busy') : t('review.workspace.complete.button')}
               </button>
             </div>
           </section>
         </div>
 
         {/* Aside Panel */}
-        <aside className="lx-ws__panel" aria-label="Chi tiết issue">
+        <aside className="lx-ws__panel" aria-label={t('review.workspace.panel.aria')}>
           {activeIssue ? (
             <>
               {/* Issue Header Section */}
@@ -1093,7 +1098,7 @@ export function ReviewWorkspace({
                 <div className="lx-row lx-row--between lx-items-center">
                   <span>
                     <b className="lx-mono">QC-{String(activeIssue.id).padStart(5, '0')}</b>
-                    <span className="lx-hint"> · Issue {currentIssueIndex + 1} / {totalIssues}</span>
+                    <span className="lx-hint"> · {t('review.workspace.panel.position', { index: currentIssueIndex + 1, total: totalIssues })}</span>
                   </span>
                   <div className="lx-row lx-gap-2">
                     {activeIssue.severity && (
@@ -1106,47 +1111,47 @@ export function ReviewWorkspace({
                               : 'lx-badge--info'
                         }`}
                       >
-                        {SEVERITY_LABELS[activeIssue.severity] ?? activeIssue.severity}
+                        {SEVERITY_LABEL_KEYS[activeIssue.severity] ? t(SEVERITY_LABEL_KEYS[activeIssue.severity]) : activeIssue.severity}
                       </span>
                     )}
                     <span className="lx-badge">
-                      {ISSUE_STATE_LABELS[activeIssue.state] ?? activeIssue.state}
+                      {issueStateLabel(t, activeIssue.state)}
                     </span>
                   </div>
                 </div>
 
                 <h2 className="lx-h2">
                   {activeIssue.family === 'E1'
-                    ? 'Nghi vấn: Thiếu bounding box (E1)'
+                    ? t('review.workspace.panel.titleE1')
                     : activeIssue.family === 'E2'
-                      ? 'Nghi vấn sai nhãn (E2)'
+                      ? t('review.workspace.panel.titleE2')
                       : activeIssue.family === 'E3'
-                        ? (isUnmatchedAnnotation(activeIssue) ? 'Annotation chưa được detector đối chiếu' : 'Nghi vấn: Trùng lặp bounding box (E3)')
-                        : 'Cảnh báo cấu trúc annotation'}
+                        ? (isUnmatchedAnnotation(activeIssue) ? t('review.workspace.panel.titleE3Unmatched') : t('review.workspace.panel.titleE3'))
+                        : t('review.workspace.panel.titleStructural')}
                 </h2>
 
                 <ReviewIssueAssessment key={activeIssue.id} issue={activeIssue} frame={data.frame}
                   annotation={activeAnnotation} comparisonAnnotation={comparisonAnnotation} currentAnnotationClass={currentAnnotationClass} />
                 <details>
-                  <summary>Chi tiết kỹ thuật cảnh báo</summary>
+                  <summary>{t('review.workspace.panel.techSummary')}</summary>
                 <dl className="lx-kv">
-                  <dt>Frame · Object</dt>
+                  <dt>{t('review.workspace.panel.frameObject')}</dt>
                   <dd>
                     {String(data.frame.frame_key.frame_number).padStart(5, '0')} · {activeIssue.anchor.objects?.[0]?.id ?? 'N/A'}
                   </dd>
-                  <dt>Annotation hiện tại</dt>
-                  <dd>{currentAnnotationClass || 'Không có dữ liệu nhãn'}</dd>
-                  <dt>Nguồn</dt>
+                  <dt>{t('review.workspace.panel.annotation')}</dt>
+                  <dd>{currentAnnotationClass || t('review.workspace.panel.noLabel')}</dd>
+                  <dt>{t('review.workspace.panel.source')}</dt>
                   <dd>
-                    {activeIssue.origin === 'engine' ? 'Mô hình tự động' : 'Reviewer tạo thủ công'}
+                    {activeIssue.origin === 'engine' ? t('review.workspace.panel.sourceEngine') : t('review.workspace.panel.sourceReviewer')}
                     {resolvedRevision ? (
-                      <span> · revision <span className="lx-mono">{resolvedRevision.slice(0, 7)}</span></span>
+                      <span> · {t('review.workspace.panel.revision')} <span className="lx-mono">{resolvedRevision.slice(0, 7)}</span></span>
                     ) : ''}
                   </dd>
-                  <dt>Loại neo</dt>
+                  <dt>{t('review.workspace.panel.anchorKind')}</dt>
                   <dd>{activeIssue.anchor.kind}</dd>
-                  <dt>Mã quy tắc</dt>
-                  <dd>{activeIssue.rule_ids?.join(', ') || activeIssue.anchor.rule_id || 'Chưa liên kết'}</dd>
+                  <dt>{t('review.workspace.panel.ruleIds')}</dt>
+                  <dd>{activeIssue.rule_ids?.join(', ') || activeIssue.anchor.rule_id || t('review.workspace.panel.unlinked')}</dd>
                 </dl>
                 </details>
               </div>
@@ -1169,12 +1174,12 @@ export function ReviewWorkspace({
 
                 {activeIssue.links && activeIssue.links.length > 0 && (
                   <details>
-                    <summary className="lx-ws__summary">Issue liên quan ({activeIssue.links.length})</summary>
+                    <summary className="lx-ws__summary">{t('review.workspace.panel.related', { count: activeIssue.links.length })}</summary>
                     <div className="lx-mt-2">
                       {activeIssue.links.map((link, idx) => (
                         <p key={`link-${idx}`} className="lx-muted lx-ws__note--tight">
-                          Issue #{link.issue_id} · {link.kind === 'recurrence_of' ? 'Tái diễn (recurrence)' : 'Gợi ý tái diễn (suggested recurrence)'}
-                          {link.run_id != null ? ` · Run #${link.run_id}` : ''}
+                          {t('review.workspace.issueNumber', { id: link.issue_id })} · {link.kind === 'recurrence_of' ? t('review.workspace.panel.recurrence') : t('review.workspace.panel.suggestedRecurrence')}
+                          {link.run_id != null ? ` · ${t('review.workspace.meta.run', { id: link.run_id })}` : ''}
                         </p>
                       ))}
                     </div>
@@ -1185,7 +1190,7 @@ export function ReviewWorkspace({
 
               <div className="lx-ws__sec">
                 <details>
-                  <summary>Tham khảo thêm và lịch sử liên quan</summary>
+                  <summary>{t('review.workspace.panel.more')}</summary>
                   <ReviewSimilarCases issueId={activeIssue.id} />
                   <div className="lx-mt-3">
                     <DecisionCaseLookup initialIssueId={activeIssue.id} compact />
@@ -1196,7 +1201,7 @@ export function ReviewWorkspace({
             </>
           ) : (
             <div className="lx-ws__sec lx-state--center">
-              <p className="lx-muted">Khung hình này không có issue tự động nào.</p>
+              <p className="lx-muted">{t('review.workspace.panel.noIssues')}</p>
               {effectivePolicy && !isMutationBlocked ? (
                 <button
                   type="button"
@@ -1206,11 +1211,11 @@ export function ReviewWorkspace({
                     setManualModalOpen(true);
                   }}
                 >
-                  + Tạo issue thủ công
+                  {t('review.workspace.panel.createManual')}
                 </button>
               ) : (
                 <p className="lx-subtle lx-text-12">
-                  {policyError || 'Chức năng tạo issue thủ công tạm khoá do thiếu phiên bản chính sách neo.'}
+                  {policyError || t('review.workspace.panel.manualLocked')}
                 </p>
               )}
             </div>

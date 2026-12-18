@@ -187,7 +187,7 @@ describe('ReviewCanvas (T-037 Canvas & Coordinate Transformation)', () => {
       expect(img).toBeDefined();
       expect(screen.queryByText(/Không có image_url/)).toBeNull();
       // Verifies label includes anchor identifier
-      expect(screen.getByText(/shape-18 · anchor/)).toBeDefined();
+      expect(screen.getByText(/shape-18 · điểm neo/)).toBeDefined();
       // Verifies prediction label
       expect(screen.getByText(/đề xuất: truck · 0.85/)).toBeDefined();
     });

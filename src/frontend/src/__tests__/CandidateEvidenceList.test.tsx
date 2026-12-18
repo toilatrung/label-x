@@ -58,11 +58,11 @@ describe('CandidateEvidenceList component (T-029)', () => {
       />
     );
 
-    // Callout displays factual counts without unverified claim of being in Review Center
+    // Callout displays factual counts without unverified claim of being in Trung tâm Review
     expect(
       screen.getByText('Candidate: 512 bản ghi thô → 384 sau khi gộp trùng.')
     ).toBeDefined();
-    expect(screen.queryByText(/đã đưa vào Review Center/)).toBeNull();
+    expect(screen.queryByText(/đã đưa vào Trung tâm Review/)).toBeNull();
 
     // Table rows
     expect(screen.getByText('duplicate')).toBeDefined();

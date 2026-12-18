@@ -2,7 +2,7 @@ import React from 'react';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
 import { AuthProvider, useAuth } from '@/lib/auth/auth-context';
-import { ApiRequestError, CSRF_ERROR_MESSAGE, isCsrfError } from '@/lib/api/errors';
+import { ApiRequestError, csrfErrorMessage, isCsrfError } from '@/lib/api/errors';
 import { toMockSession, MOCK_USERS } from '@/lib/auth/mock-users';
 
 const csrfBody = { code: 'FORBIDDEN', message: 'Yêu cầu thiếu hoặc sai mã bảo vệ.', request_id: 'r1', details: { reason: 'csrf' } };
@@ -27,7 +27,7 @@ describe('login CSRF handling', () => {
   it('names a CSRF failure instead of reporting missing permission', () => {
     const error = new ApiRequestError(403, csrfBody);
     expect(isCsrfError(error)).toBe(true);
-    expect(error.message).toBe(CSRF_ERROR_MESSAGE);
+    expect(error.message).toBe(csrfErrorMessage());
     expect(new ApiRequestError(403, { code: 'FORBIDDEN', message: 'x', request_id: 'r' }).message)
       .toBe('Bạn không có quyền thực hiện thao tác này.');
   });
@@ -47,7 +47,7 @@ describe('login CSRF handling', () => {
     const { result } = renderHook(() => useAuth(), { wrapper });
     let outcome: { success: boolean; error?: string } | undefined;
     await act(async () => { outcome = await result.current.login({ username: 'admin', password: 'password123' }); });
-    expect(outcome).toEqual({ success: false, error: CSRF_ERROR_MESSAGE });
+    expect(outcome).toEqual({ success: false, error: csrfErrorMessage() });
     expect(calls.filter((c) => c === 'POST /api/auth/login/')).toHaveLength(2);
   });
 

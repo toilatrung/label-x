@@ -5,6 +5,9 @@ import "@/styles/tokens.css";
 import "@/styles/labelx.css";
 import "./globals.css";
 import { AuthProvider } from "@/lib/auth/auth-context";
+import { I18nProvider } from "@/lib/i18n/I18nProvider";
+import { getServerLocale } from "@/lib/i18n/server";
+import { translateFor } from "@/lib/i18n/translate";
 
 // Design System LabelX: Inter cho mọi chữ, JetBrains Mono chỉ cho ID.
 const inter = Inter({ variable: "--font-inter", subsets: ["latin", "vietnamese"] });
@@ -14,18 +17,21 @@ const jetbrainsMono = JetBrains_Mono({
   weight: "500",
 });
 
-export const metadata: Metadata = {
-  title: "LabelX",
-  description: "Quality Control cho annotation CVAT",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const locale = await getServerLocale();
+  return { title: "LabelX", description: translateFor(locale, "common.app.description") };
+}
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default async function RootLayout({ children }: LayoutProps<"/">) {
+  const locale = await getServerLocale();
   return (
-    <html lang="vi" className={`${inter.variable} ${jetbrainsMono.variable}`}>
+    <html lang={locale} className={`${inter.variable} ${jetbrainsMono.variable}`}>
       <body className="lx">
-        <QueryProvider>
-          <AuthProvider>{children}</AuthProvider>
-        </QueryProvider>
+        <I18nProvider locale={locale}>
+          <QueryProvider>
+            <AuthProvider>{children}</AuthProvider>
+          </QueryProvider>
+        </I18nProvider>
       </body>
     </html>
   );

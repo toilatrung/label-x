@@ -51,7 +51,7 @@ describe('Guideline library and Snapshot selection', () => {
     expect(screen.getByRole('dialog', { name: 'Thêm Guideline' })).toBeDefined();
     await chooseFile();
     await screen.findByRole('region', { name: 'Taxonomy từ Guideline' });
-    fireEvent.click(screen.getByRole('button', { name: 'Import Guideline' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Nhập Guideline' }));
     await waitFor(() => expect(api.importGuideline).toHaveBeenCalledWith('version: v2', undefined));
     expect(await screen.findByText('Đã import Guideline v2.')).toBeDefined();
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -63,15 +63,15 @@ describe('Guideline library and Snapshot selection', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Thêm Guideline' }));
     await chooseFile();
     await screen.findByLabelText('Phiên bản taxonomy *');
-    expect(screen.getByRole('button', { name: 'Import Guideline' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Nhập Guideline' })).toBeDisabled();
     fireEvent.change(screen.getByLabelText('Phiên bản taxonomy *'), { target: { value: 'manual-v1' } });
     fireEvent.change(screen.getByLabelText('Tên lớp 1 *'), { target: { value: 'car' } });
     fireEvent.click(screen.getByRole('button', { name: 'Thêm thuộc tính bắt buộc cho lớp 1' }));
-    expect(screen.getByRole('button', { name: 'Import Guideline' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Nhập Guideline' })).toBeDisabled();
     fireEvent.change(screen.getByLabelText('Thuộc tính bắt buộc 1.1 *'), { target: { value: 'state' } });
     fireEvent.change(screen.getByLabelText('Rule cho thuộc tính 1.1 *'), { target: { value: 'A-001' } });
     fireEvent.change(screen.getByLabelText('Giá trị cho phép 1.1'), { target: { value: 'moving\nparked' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Import Guideline' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Nhập Guideline' }));
     await waitFor(() => expect(api.importGuideline).toHaveBeenCalledWith('version: v2', {
       version: 'manual-v1', labels: [{ name: 'car', required_attributes: [{ name: 'state', rule_id: 'A-001', allowed_values: ['moving', 'parked'] }] }],
     }));
@@ -92,7 +92,7 @@ describe('Guideline library and Snapshot selection', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Thêm Guideline' }));
     await chooseFile();
     await screen.findByRole('region', { name: 'Taxonomy từ Guideline' });
-    fireEvent.click(screen.getByRole('button', { name: 'Import Guideline' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Nhập Guideline' }));
     const modal = screen.getByRole('dialog');
     expect(await within(modal).findByRole('alert')).toBeDefined();
     expect(screen.queryByText('Đã import Guideline v2.')).toBeNull();

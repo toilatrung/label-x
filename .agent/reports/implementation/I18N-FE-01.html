@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Báo cáo triển khai I18N-FE-01 — LabelX</title>
+<meta name="labelx:id" content="I18N-FE-01-report">
+<meta name="labelx:title" content="Báo cáo triển khai I18N-FE-01">
+<meta name="labelx:type" content="report">
+<meta name="labelx:domain" content="frontend">
+<meta name="labelx:module" content="frontend">
+<meta name="labelx:tags" content="[i18n, frontend, localization]">
+<meta name="labelx:priority" content="2">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+ onload="renderMathInElement(document.querySelector('article'),{delimiters:[{left:'$$',right:'$$',display:true},{left:'$',right:'$',display:false}],ignoredTags:['script','noscript','style','textarea','pre','code'],throwOnError:false})"></script>
+<script type="module">import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+mermaid.initialize({startOnLoad:true,securityLevel:"strict",theme:"neutral"});</script>
+<style>
+:root{--canvas:#f6f7f9;--surface:#fff;--sunken:#f3f4f6;--selected:#eef1f5;--border:#e3e6ea;
+--ink:#1a1d23;--muted:#4b5262;--subtle:#6b7280;--primary:#1f2933;--brand:#d1202d;--info:#1d5ea8;
+--warn:#8a5300;--warn-soft:#fdf2d8;--neutral-soft:#eceef2;
+--font:Inter,"Segoe UI",system-ui,-apple-system,sans-serif;--mono:"JetBrains Mono",ui-monospace,Consolas,monospace}
+*{box-sizing:border-box}body{margin:0;background:var(--canvas);color:var(--ink);font:15px/1.6 var(--font)}
+.top{position:sticky;top:0;z-index:5;height:48px;background:var(--primary);color:#fff;display:flex;align-items:center;
+gap:14px;padding:0 24px;font-size:13px}.logo{font-weight:800;font-size:17px}.logo b{color:var(--brand)}
+.top a{color:#cfd4dc;text-decoration:none}.top a:hover{color:#fff}.top .sp{flex:1}
+main{max-width:1100px;margin:24px auto;padding:0 24px 64px}
+article{background:var(--surface);border:1px solid var(--border);padding:8px 32px 28px}
+.meta{display:grid;grid-template-columns:120px 1fr;gap:2px 12px;font-size:12.5px;color:var(--subtle);
+border:1px solid var(--border);background:var(--sunken);padding:8px 12px;margin:16px 0}
+.meta b{color:var(--muted);font-weight:600}
+h1{font-size:24px;line-height:1.25;margin:20px 0 12px}h2{font-size:19px;margin:28px 0 8px;padding-bottom:6px;
+border-bottom:1px solid var(--border)}h3{font-size:16px;margin:22px 0 6px}h4{font-size:15px}
+a{color:var(--info)}code{font-family:var(--mono);font-size:.86em;background:var(--sunken);padding:1px 4px}
+pre{background:var(--sunken);border:1px solid var(--border);padding:10px 12px;overflow:auto}pre code{background:none;padding:0}
+table{border-collapse:collapse;width:100%;font-size:13.5px;margin:12px 0;display:block;overflow-x:auto}
+th{background:var(--sunken);text-align:left;font-size:12px;text-transform:uppercase;color:var(--subtle);font-weight:600}
+th,td{border:1px solid var(--border);padding:6px 8px;vertical-align:top}
+blockquote{margin:12px 0;padding:8px 14px;border-left:3px solid var(--warn);background:var(--warn-soft)}
+pre.mermaid{background:var(--surface);text-align:center;border:1px solid var(--border)}
+.toc{font-size:13px;border:1px solid var(--border);padding:8px 14px;margin:12px 0}
+.toc ul{margin:2px 0;padding-left:18px}
+ul.dir{columns:2;font-size:14px}
+@media print{.top{display:none}article{border:0}}
+</style></head>
+<body><header class="top"><span class="logo">Label<b>X</b></span><span>.agent / templates / I18N-FE-01-report</span><span class="sp"></span></header>
+<main><article>
+<div class="meta"><b>id</b><span>I18N-FE-01-report</span><b>title</b><span>Báo cáo triển khai I18N-FE-01</span><b>type</b><span>report</span><b>domain</b><span>frontend</span><b>module</b><span>frontend</span><b>tags</b><span>[i18n, frontend, localization]</span><b>priority</b><span>3</span></div>
+<h1 id="I18N-FE-01-report">Báo cáo triển khai I18N-FE-01 — đa ngôn ngữ frontend (vi, en)</h1>
+<h2 id="record-metadata">Record Metadata</h2>
+<ul>
+<li><strong>Report ID</strong>: <code>I18N-FE-01-report</code></li>
+<li><strong>Task ID</strong>: <code>I18N-FE-01</code></li>
+<li><strong>Status</strong>: <code>complete</code></li>
+<li><strong>Created Date</strong>: 2026-12-18</li>
+</ul>
+<h2 id="summary">Tóm tắt</h2>
+<p>Frontend có hai ngôn ngữ đầy đủ, tiếng Việt (mặc định) và tiếng Anh. Người dùng đổi bằng nút VI/EN ở thanh điều hướng và trang đăng nhập; lựa chọn lưu trong cookie <code>lx-locale</code> (server đọc để render đúng ngôn ngữ ngay từ đầu) và <code>localStorage</code>.</p>
+<h2 id="design">Thiết kế</h2>
+<ul>
+<li>Tự viết, không thêm thư viện (DEC-001 giữ nguyên): <code>src/frontend/src/lib/i18n</code> gồm từ điển phẳng <code>messages/{vi,en}/&lt;namespace&gt;.ts</code> (bản en có kiểu <code>Record&lt;keyof vi, string&gt;</code> nên thiếu khoá là lỗi biên dịch), <code>I18nProvider</code>, <code>useI18n()</code>/<code>useT()</code>, <code>translate()</code> cho mã chỉ chạy ở trình duyệt, và định dạng số/ngày giờ bằng <code>Intl</code> theo locale.</li>
+<li>Bảng nhãn ở mức module chỉ chứa khoá và được dịch lúc render (tránh trạng thái dùng chung giữa các request khi SSR).</li>
+<li>Lỗi backend: có <code>code</code> thì ánh xạ sang chuỗi i18n (<code>errors.code.*</code>); không có <code>code</code> thì giữ nguyên <code>message</code>; mã lạ vẫn dùng thông báo chung.</li>
+<li>Không có provider (test) thì mặc định tiếng Việt, nên chuỗi Việt cũ giữ nguyên.</li>
+</ul>
+<h2 id="verification">Kiểm chứng</h2>
+<ul>
+<li><code>npm run typecheck</code> và <code>npm run lint</code>: qua.</li>
+<li><code>npm test</code>: 622/623 qua. Test lỗi: <code>GroundTruthUpload › uploads a real multipart file…</code> (undici/jsdom <code>File</code>); lỗi này có sẵn trên <code>origin/develop</code> (đã chạy lại trên bản gốc), không do thay đổi này.</li>
+<li><code>src/__tests__/i18n-hardcoded-strings.test.ts</code> phân tích AST toàn bộ <code>src</code>: không còn ký tự tiếng Việt hoặc văn bản/thuộc tính tiếng Anh cứng ngoài từ điển (trừ danh sách thuật ngữ sản phẩm và tên riêng); kiểm tra hai từ điển cùng khoá, cùng placeholder, bản en không lẫn tiếng Việt. <code>i18n-core.test.tsx</code> kiểm tra chuyển ngôn ngữ, cookie, localStorage và ánh xạ mã lỗi.</li>
+<li>Kiểm thủ công trên trình duyệt (dev server cổng 3100, backend thật): đổi VI/EN, duyệt 17 route ở bản EN và quét ký tự tiếng Việt bằng NFD; chỉ còn dữ liệu do backend/mẫu (xem bên dưới). Đã xem trực quan login, Analysis Configuration (cùng modal tạo phiên bản cấu hình) và Execution History ở hai ngôn ngữ.</li>
+</ul>
+<h2 id="limits">Giới hạn đã biết</h2>
+<ul>
+<li>Bản en vẫn hiện tiếng Việt ở dữ liệu do backend trả về: ma trận phân quyền và mô tả quy tắc ở <code>/configuration</code> (backend cần trả khoá hoặc bản dịch).</li>
+<li>API Explorer: payload ví dụ/mô tả trường (<code>lib/api-explorer/features</code>, <code>examples.ts</code>, <code>status-examples.ts</code>) là dữ liệu mẫu nên loại khỏi bài quét; tóm tắt endpoint và giao diện đã dịch. Nhãn nhóm <code>API_NAVIGATION</code> là khoá dữ liệu, chưa dịch.</li>
+<li>Ô chọn tệp gốc của trình duyệt ("Choose File") theo ngôn ngữ trình duyệt.</li>
+<li>Thuật ngữ miền giữ nguyên tiếng Anh ở cả hai ngôn ngữ (Dataset, Snapshot, Frame, Issue, Guideline, Taxonomy, Rule, Engine, Workspace…) đúng như thiết kế.</li>
+<li>Màn login chưa kiểm tra ở màn hẹp (390 px) sau khi thêm nút ngôn ngữ; thanh điều hướng ở cửa sổ ~1024 px bị tràn nhẹ do thêm nút.</li>
+</ul>
+<h2 id="followups">Việc tiếp theo</h2>
+<ul><li>Làm lại màn login giống CVAT (người dùng yêu cầu; đề xuất task riêng, cần change request vì chưa có thiết kế login).</li></ul>
+</article></main></body></html>

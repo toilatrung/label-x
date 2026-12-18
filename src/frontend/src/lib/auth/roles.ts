@@ -1,13 +1,15 @@
 import type { AuthSession, UserRole } from '@/types/auth';
+import type { MessageKey } from '@/lib/i18n';
 
-export const ROLE_LABELS: Record<UserRole, string> = {
-  super_admin: 'Super Admin',
-  qc_admin: 'Quality Control Admin',
-  qa_lead: 'Quality Assurance Lead',
-  reviewer: 'Reviewer',
-  annotator: 'Annotator',
-  product_owner: 'Product Owner',
-  data_model_owner: 'Data/Model Owner',
+/** Message keys of the role names; translate with `t(ROLE_LABELS[role])` or `useRoleLabel()` (lib/auth/useRoleLabel.ts). */
+export const ROLE_LABELS: Record<UserRole, MessageKey> = {
+  super_admin: 'common.role.super_admin',
+  qc_admin: 'common.role.qc_admin',
+  qa_lead: 'common.role.qa_lead',
+  reviewer: 'common.role.reviewer',
+  annotator: 'common.role.annotator',
+  product_owner: 'common.role.product_owner',
+  data_model_owner: 'common.role.data_model_owner',
 };
 
 export const ROLE_CODES: Record<UserRole, string> = {

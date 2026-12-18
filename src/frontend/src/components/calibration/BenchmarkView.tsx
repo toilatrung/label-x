@@ -8,9 +8,9 @@ import { ApiRequestError, errorMessage } from '@/lib/api/errors';
 import { cursorFrom, getSnapshot, getSnapshots, safeCvatUrl } from '@/lib/snapshots/api';
 import { newIdempotencyKey } from '@/lib/reports/api';
 import { createBenchmark, listBenchmarks, type Benchmark } from '@/lib/calibration/benchmark-api';
-import { formatDateTime } from '@/lib/format';
+import { useI18n, type MessageKey } from '@/lib/i18n';
 
-const STATUS: Record<Benchmark['status'], string> = { pending: 'Đang chờ', ready: 'Sẵn sàng', failed: 'Thất bại' };
+const STATUS: Record<Benchmark['status'], MessageKey> = { pending: 'calibration.benchmark.status.pending', ready: 'calibration.benchmark.status.ready', failed: 'calibration.benchmark.status.failed' };
 
 function creationError(error: unknown) {
   // Keep actionable validation messages; server failures use the shared generic message.
@@ -22,6 +22,7 @@ function creationError(error: unknown) {
 
 function BenchmarkCreateDialog({ datasetId, onClose }: { datasetId: number; onClose: () => void }) {
   const { session } = useAuth();
+  const { t, formatDateTime } = useI18n();
   const client = useQueryClient();
   const dialog = useRef<HTMLDialogElement>(null);
   const [name, setName] = useState('');
@@ -65,48 +66,48 @@ function BenchmarkCreateDialog({ datasetId, onClose }: { datasetId: number; onCl
     className="lx-gap-dialog" aria-labelledby="benchmark-create-title" onClose={onClose}
     onCancel={event => { if (busy) event.preventDefault(); }}>
     <form className="lx-gap" onSubmit={submit}>
-      <header className="lx-gap__head"><h2 id="benchmark-create-title">Tạo benchmark từ Snapshot</h2>
-        <button type="button" className="lx-btn" disabled={busy} onClick={onClose}>Đóng</button></header>
+      <header className="lx-gap__head"><h2 id="benchmark-create-title">{t('calibration.benchmark.dialog.title')}</h2>
+        <button type="button" className="lx-btn" disabled={busy} onClick={onClose}>{t('calibration.common.close')}</button></header>
       <div className="lx-gap__body lx-stack">
-        <p>Dataset #{datasetId}. Chọn các frame chuẩn để đưa vào benchmark.</p>
+        <p>{t('calibration.benchmark.dialog.intro', { id: datasetId })}</p>
         <fieldset disabled={busy} className="lx-field lx-fieldset">
-          <label className="lx-label" htmlFor="benchmark-name">Tên benchmark</label>
+          <label className="lx-label" htmlFor="benchmark-name">{t('calibration.benchmark.dialog.name')}</label>
           <input id="benchmark-name" className="lx-input" value={name} maxLength={255} required onChange={event => setName(event.target.value)} />
-          <label className="lx-label" htmlFor="benchmark-snapshot">Snapshot đã khóa</label>
+          <label className="lx-label" htmlFor="benchmark-snapshot">{t('calibration.benchmark.dialog.snapshot')}</label>
           <select id="benchmark-snapshot" className="lx-select" value={snapshotId ?? ''} onChange={event => {
             setSnapshotId(event.target.value ? Number(event.target.value) : null); setSelected([]); setError(null);
           }}>
-            <option value="">Chọn Snapshot</option>
+            <option value="">{t('calibration.benchmark.dialog.pickSnapshot')}</option>
             {snapshots.data?.pages.flatMap(page => page.results).filter(item => item.status === 'locked').map(item =>
               <option key={item.id} value={item.id}>Snapshot #{item.id} · {formatDateTime(item.created_at)}</option>)}
           </select>
-          {snapshots.isPending && <p role="status">Đang tải Snapshot…</p>}
-          {snapshots.isError && <p role="alert">{errorMessage(snapshots.error)} <button type="button" onClick={() => void snapshots.refetch()}>Thử lại</button></p>}
-          {snapshots.hasNextPage && <button type="button" className="lx-btn" disabled={snapshots.isFetchingNextPage} onClick={() => void snapshots.fetchNextPage()}>Tải thêm Snapshot</button>}
-          {snapshots.isSuccess && !snapshots.data.pages.some(page => page.results.some(item => item.status === 'locked')) && <p>Chưa có Snapshot đã khóa. Tạo Snapshot trong Dataset trước, hoặc tải thêm Snapshot.</p>}
-          {snapshotId !== null && snapshot.isPending && <p role="status">Đang tải frame…</p>}
-          {snapshot.isError && <p role="alert">{errorMessage(snapshot.error)} <button type="button" onClick={() => void snapshot.refetch()}>Thử lại</button></p>}
+          {snapshots.isPending && <p role="status">{t('calibration.benchmark.dialog.loadingSnapshots')}</p>}
+          {snapshots.isError && <p role="alert">{errorMessage(snapshots.error)} <button type="button" onClick={() => void snapshots.refetch()}>{t('calibration.common.retry')}</button></p>}
+          {snapshots.hasNextPage && <button type="button" className="lx-btn" disabled={snapshots.isFetchingNextPage} onClick={() => void snapshots.fetchNextPage()}>{t('calibration.benchmark.dialog.moreSnapshots')}</button>}
+          {snapshots.isSuccess && !snapshots.data.pages.some(page => page.results.some(item => item.status === 'locked')) && <p>{t('calibration.benchmark.dialog.noLocked')}</p>}
+          {snapshotId !== null && snapshot.isPending && <p role="status">{t('calibration.benchmark.dialog.loadingFrames')}</p>}
+          {snapshot.isError && <p role="alert">{errorMessage(snapshot.error)} <button type="button" onClick={() => void snapshot.refetch()}>{t('calibration.common.retry')}</button></p>}
           {snapshot.isSuccess && validSnapshot && <>
-            <p>Đã chọn {selected.length} / {available.length} frame.</p>
+            <p>{t('calibration.benchmark.dialog.selected', { selected: selected.length, total: available.length })}</p>
             <button type="button" className="lx-btn" onClick={() => setSelected(selected.length === available.length ? [] : available)}>
-              {selected.length && selected.length === available.length ? 'Bỏ chọn tất cả' : 'Chọn tất cả frame'}</button>
-            {!frames.length && <p>Snapshot này chưa có frame.</p>}
-            {frames.some(frame => frame.id === undefined) && <p role="alert">Không đọc được ID frame. Vui lòng cập nhật máy chủ và tải lại Snapshot.</p>}
+              {selected.length && selected.length === available.length ? t('calibration.benchmark.dialog.deselectAll') : t('calibration.benchmark.dialog.selectAll')}</button>
+            {!frames.length && <p>{t('calibration.benchmark.dialog.noFrames')}</p>}
+            {frames.some(frame => frame.id === undefined) && <p role="alert">{t('calibration.benchmark.dialog.noFrameIds')}</p>}
             <div className="lx-scroll" style={{ maxHeight: 320 }}>
               {frames.map(frame => <label className="lx-field" key={`${frame.job}:${frame.frame_index}`}>
                 <span><input type="checkbox" disabled={frame.id === undefined} checked={frame.id !== undefined && selected.includes(frame.id)} onChange={event => {
                   const id = frame.id;
                   if (id !== undefined) setSelected(current => event.target.checked ? [...current, id] : current.filter(value => value !== id));
                 }} /> Task {frame.task} · Job {frame.job} · Frame {frame.frame_index} · {frame.file_name}</span>
-                {safeCvatUrl(frame.cvat_url) && <a href={safeCvatUrl(frame.cvat_url)!} target="_blank" rel="noreferrer">Xem trên CVAT</a>}
+                {safeCvatUrl(frame.cvat_url) && <a href={safeCvatUrl(frame.cvat_url)!} target="_blank" rel="noreferrer">{t('calibration.benchmark.dialog.viewInCvat')}</a>}
               </label>)}
             </div>
           </>}
-          {snapshot.isSuccess && !validSnapshot && <p role="alert">Snapshot không thuộc Dataset hoặc chưa được khóa.</p>}
+          {snapshot.isSuccess && !validSnapshot && <p role="alert">{t('calibration.benchmark.dialog.invalidSnapshot')}</p>}
         </fieldset>
         {error && <p role="alert">{error}</p>}
-        <div className="lx-gap__actions"><button type="button" className="lx-btn" disabled={busy} onClick={onClose}>Hủy</button>
-          <button className="lx-btn lx-btn--primary" type="submit" disabled={!canSubmit}>{busy ? 'Đang tạo…' : 'Lưu benchmark'}</button></div>
+        <div className="lx-gap__actions"><button type="button" className="lx-btn" disabled={busy} onClick={onClose}>{t('calibration.common.cancel')}</button>
+          <button className="lx-btn lx-btn--primary" type="submit" disabled={!canSubmit}>{busy ? t('calibration.benchmark.dialog.creating') : t('calibration.benchmark.dialog.save')}</button></div>
       </div>
     </form>
   </dialog>;
@@ -114,13 +115,14 @@ function BenchmarkCreateDialog({ datasetId, onClose }: { datasetId: number; onCl
 
 export function BenchmarkHeader() {
   const { session, datasetId } = useAuth();
+  const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const canCreate = hasDatasetPermission(session, datasetId, role => ['qc_admin', 'super_admin', 'data_model_owner'].includes(role));
   return <>
     <div className="lx-head">
-      <div className="lx-head__text"><h1 className="lx-h1">Ground Truth Benchmark</h1>
-        <p className="lx-lead">Tập frame chuẩn dùng để hiệu chỉnh và đánh giá. Chọn Dataset để quản lý benchmark.</p></div>
-      <div className="lx-actions"><button type="button" className="lx-btn lx-btn--primary" disabled={!canCreate || datasetId === null} onClick={() => setOpen(true)}>Tạo benchmark</button></div>
+      <div className="lx-head__text"><h1 className="lx-h1">{t('calibration.benchmark.title')}</h1>
+        <p className="lx-lead">{t('calibration.benchmark.lead')}</p></div>
+      <div className="lx-actions"><button type="button" className="lx-btn lx-btn--primary" disabled={!canCreate || datasetId === null} onClick={() => setOpen(true)}>{t('calibration.benchmark.create')}</button></div>
     </div>
     {open && datasetId !== null && canCreate && <BenchmarkCreateDialog key={datasetId} datasetId={datasetId} onClose={() => setOpen(false)} />}
   </>;
@@ -128,6 +130,7 @@ export function BenchmarkHeader() {
 
 export function BenchmarkBody() {
   const { session, datasetId } = useAuth();
+  const { t, formatDateTime } = useI18n();
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const canRead = hasDatasetPermission(session, datasetId, role => ['qa_lead', 'qc_admin', 'super_admin', 'product_owner', 'data_model_owner'].includes(role));
   const query = useInfiniteQuery({
@@ -136,30 +139,30 @@ export function BenchmarkBody() {
     getNextPageParam: page => cursorFrom(page.next), enabled: datasetId !== null && canRead, retry: false,
     refetchInterval: q => q.state.data?.pages.some(page => page.results.some(row => row.status === 'pending')) ? 5000 : false,
   });
-  if (datasetId === null) return <p role="status">Chọn Dataset trên thanh điều hướng để xem và tạo benchmark.</p>;
-  if (!canRead) return <p role="status">Bạn không có quyền quản lý benchmark trong Dataset này.</p>;
-  if (query.isPending) return <p role="status">Đang tải benchmark…</p>;
-  if (query.isError) return <p role="alert">{errorMessage(query.error)} <button className="lx-btn" onClick={() => void query.refetch()}>Thử lại</button></p>;
+  if (datasetId === null) return <p role="status">{t('calibration.benchmark.pickDataset')}</p>;
+  if (!canRead) return <p role="status">{t('calibration.benchmark.noPermission')}</p>;
+  if (query.isPending) return <p role="status">{t('calibration.benchmark.loading')}</p>;
+  if (query.isError) return <p role="alert">{errorMessage(query.error)} <button className="lx-btn" onClick={() => void query.refetch()}>{t('calibration.common.retry')}</button></p>;
   const rows = query.data.pages.flatMap(page => page.results);
   const selected = rows.find(row => row.id === selectedId) ?? rows[0];
   return <div className="lx-cols">
-    <section className="lx-card lx-main" aria-label="Các phiên bản benchmark">
-      <div className="lx-card__head"><h2 className="lx-h2">Các phiên bản benchmark</h2></div>
-      {!rows.length ? <p className="lx-card__body">Chưa có benchmark trong Dataset này.</p> : <div className="lx-scroll">
-        <table className="lx-table lx-table--min-640"><thead><tr><th>Tên benchmark</th><th>Phạm vi</th><th className="r">Frame</th><th>Trạng thái</th><th /></tr></thead>
+    <section className="lx-card lx-main" aria-label={t('calibration.benchmark.versions')}>
+      <div className="lx-card__head"><h2 className="lx-h2">{t('calibration.benchmark.versions')}</h2></div>
+      {!rows.length ? <p className="lx-card__body">{t('calibration.benchmark.empty')}</p> : <div className="lx-scroll">
+        <table className="lx-table lx-table--min-640"><thead><tr><th>{t('calibration.benchmark.col.name')}</th><th>{t('calibration.benchmark.col.scope')}</th><th className="r">Frame</th><th>{t('calibration.benchmark.col.status')}</th><th /></tr></thead>
           <tbody>{rows.map(row => <tr key={row.id} aria-selected={selected?.id === row.id}>
             <td>{row.name}</td><td>Dataset #{row.dataset_id}{row.snapshot_id ? ` · Snapshot #${row.snapshot_id}` : ''}</td>
-            <td className="r">{row.frame_count}</td><td>{STATUS[row.status]}</td>
-            <td><button type="button" className="lx-btn" onClick={() => setSelectedId(row.id)} aria-label={`Xem ${row.name}`}>Chi tiết</button></td>
+            <td className="r">{row.frame_count}</td><td>{t(STATUS[row.status])}</td>
+            <td><button type="button" className="lx-btn" onClick={() => setSelectedId(row.id)} aria-label={t('calibration.benchmark.viewAria', { name: row.name })}>{t('calibration.benchmark.detail')}</button></td>
           </tr>)}</tbody></table>
       </div>}
-      {query.hasNextPage && <button className="lx-btn" disabled={query.isFetchingNextPage} onClick={() => void query.fetchNextPage()}>Tải thêm benchmark</button>}
+      {query.hasNextPage && <button className="lx-btn" disabled={query.isFetchingNextPage} onClick={() => void query.fetchNextPage()}>{t('calibration.benchmark.more')}</button>}
     </section>
-    {selected && <section className="lx-card lx-side" aria-label="Chi tiết benchmark">
-      <div className="lx-card__head"><h2 className="lx-h2">{selected.name}</h2><span className="lx-badge">{STATUS[selected.status]}</span></div>
-      <dl className="lx-card__body lx-kv"><dt>Mã benchmark</dt><dd>#{selected.id}</dd><dt>Frame chuẩn</dt><dd>{selected.frame_count}</dd>
-        <dt>Nguồn</dt><dd>{selected.source === 'manual' ? 'Snapshot' : 'CVAT'}</dd><dt>Người tạo</dt><dd>#{selected.created_by}</dd>
-        <dt>Tạo lúc</dt><dd>{formatDateTime(selected.created_at)}</dd></dl>
+    {selected && <section className="lx-card lx-side" aria-label={t('calibration.benchmark.detailAria')}>
+      <div className="lx-card__head"><h2 className="lx-h2">{selected.name}</h2><span className="lx-badge">{t(STATUS[selected.status])}</span></div>
+      <dl className="lx-card__body lx-kv"><dt>{t('calibration.benchmark.dt.id')}</dt><dd>#{selected.id}</dd><dt>{t('calibration.benchmark.dt.frames')}</dt><dd>{selected.frame_count}</dd>
+        <dt>{t('calibration.benchmark.dt.source')}</dt><dd>{selected.source === 'manual' ? 'Snapshot' : 'CVAT'}</dd><dt>{t('calibration.benchmark.dt.creator')}</dt><dd>#{selected.created_by}</dd>
+        <dt>{t('calibration.benchmark.dt.createdAt')}</dt><dd>{formatDateTime(selected.created_at)}</dd></dl>
     </section>}
   </div>;
 }

@@ -3,9 +3,11 @@
 import React from 'react';
 import { useAuth } from '@/lib/auth/auth-context';
 import { canAccessReview } from '@/lib/auth/roles';
+import { useT } from '@/lib/i18n';
 
 export function ReviewDatasetPicker({ onChange }: { onChange?: () => void }) {
   const { session, datasetId, setDatasetId } = useAuth();
+  const t = useT();
 
   const scoped = [
     ...new Set(
@@ -23,7 +25,7 @@ export function ReviewDatasetPicker({ onChange }: { onChange?: () => void }) {
   return (
     <div className="lx-field">
       <label htmlFor="review-dataset" className="lx-label">
-        Dataset
+        {t('review.datasetPicker.label')}
       </label>
       {global ? (
         <input
@@ -37,7 +39,7 @@ export function ReviewDatasetPicker({ onChange }: { onChange?: () => void }) {
             setDatasetId(val);
             onChange?.();
           }}
-          placeholder="Nhập ID dataset"
+          placeholder={t('review.datasetPicker.placeholder')}
         />
       ) : (
         <select
@@ -50,10 +52,10 @@ export function ReviewDatasetPicker({ onChange }: { onChange?: () => void }) {
             onChange?.();
           }}
         >
-          <option value="">-- Chọn dataset --</option>
+          <option value="">{t('review.datasetPicker.choose')}</option>
           {scoped.map((id) => (
             <option key={id} value={id}>
-              Dataset #{id}
+              {t('review.datasetPicker.option', { id })}
             </option>
           ))}
         </select>

@@ -1,5 +1,6 @@
 import { apiClient, ApiRequestError } from '@/lib/api/client';
 import type { components } from '@/lib/api/contract';
+import { translate } from '@/lib/i18n';
 
 /** Một lần đánh giá AI của candidate (M04C-02). Kết quả chỉ là đề xuất, không tạo ReviewDecision. */
 export type CandidateEvaluation = components['schemas']['CandidateEvaluation'];
@@ -35,7 +36,7 @@ export async function getCandidateEvaluation(id: number, signal?: AbortSignal) {
 export function evaluationErrorMessage(error: unknown, fallback: string): string {
   if (!(error instanceof ApiRequestError)) return fallback;
   if (error.status === 409 && error.detail?.details?.reason_code === 'stale_revision') {
-    return 'Snapshot đã có revision mới hơn revision đang mở. Vui lòng tải lại trang rồi thử lại.';
+    return translate('review.ai.staleRevision'); // runs in an event handler after a user action
   }
   // 422: run đã huỷ, VLM chưa bật hoặc thiếu taxonomy; message backend viết cho người dùng.
   if (error.status === 422 && error.detail?.message) return error.detail.message;

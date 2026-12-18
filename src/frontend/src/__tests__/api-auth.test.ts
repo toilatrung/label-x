@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { createApiClient, ApiRequestError, AUTH_EXPIRED_EVENT } from '@/lib/api/client';
-import { SERVER_ERROR_MESSAGE } from '@/lib/api/errors';
+import { serverErrorMessage } from '@/lib/api/errors';
 import { GET as csrf } from '@/app/api/auth/csrf/route';
 import { POST as login } from '@/app/api/auth/login/route';
 import { GET as session } from '@/app/api/auth/session/route';
@@ -122,7 +122,7 @@ describe('Shared typed API client', () => {
       const { error, response } = await client.GET('/api/guidelines/rules/');
       expect(expired).not.toHaveBeenCalled();
       expect(new ApiRequestError(response.status, error, response.headers).message)
-        .toBe(`${SERVER_ERROR_MESSAGE} Mã yêu cầu: server-trace`);
+        .toBe(`${serverErrorMessage()} Mã yêu cầu: server-trace`);
     } finally {
       window.removeEventListener(AUTH_EXPIRED_EVENT, expired);
     }

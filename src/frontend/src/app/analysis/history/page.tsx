@@ -11,7 +11,8 @@ import { useAuth } from '@/lib/auth/auth-context';
 import { canAccessAnalysis, hasDatasetPermission } from '@/lib/auth/roles';
 import { errorMessage } from '@/lib/api/errors';
 import { DatasetPicker } from '@/lib/execution/DatasetPicker';
-import { formatDateTime, snapshotCode } from '@/lib/format';
+import { snapshotCode } from '@/lib/format';
+import { useI18n, type MessageKey } from '@/lib/i18n';
 import { ProgressBar } from '@/components/execution/ProgressBar';
 import { AnalysisProgress } from '@/components/execution/AnalysisProgress';
 import { CandidateEvidenceList } from '@/components/execution/CandidateEvidenceList';
@@ -22,13 +23,13 @@ function exclusionText(row: LedgerEntry) {
   return Object.entries(row.not_checked_reasons).filter(([reason, count]) => count > 0 && ['not_applicable', 'not_triggered'].includes(reason)).map(([reason, count]) => `${reason}: ${count}`).join(' · ');
 }
 
-const engineName: Record<string, string> = {
-  schema: 'Schema / Taxonomy',
-  geometry: 'Geometry',
-  duplicate: 'Duplicate / Overlap',
-  detector: 'Mô hình độc lập',
-  vlm: 'Mô hình thị giác – ngôn ngữ',
-  metric: 'Metric',
+const ENGINE_NAME_KEYS: Record<string, MessageKey> = {
+  schema: 'analysis.history.engine.schema',
+  geometry: 'analysis.history.engine.geometry',
+  duplicate: 'analysis.history.engine.duplicate',
+  detector: 'analysis.history.engine.detector',
+  vlm: 'analysis.history.engine.vlm',
+  metric: 'analysis.history.engine.metric',
 };
 
 function statusBadge(status: string) {
@@ -39,14 +40,16 @@ function statusBadge(status: string) {
   return '';
 }
 
-function runDuration(createdAt: string, finishedAt?: string | null) {
+function runDuration(t: ReturnType<typeof useI18n>['t'], createdAt: string, finishedAt?: string | null) {
   const end = finishedAt ? new Date(finishedAt).getTime() : Date.now();
   const minutes = Math.max(0, Math.round((end - new Date(createdAt).getTime()) / 60_000));
-  if (minutes < 60) return `${minutes} phút`;
-  return `${Math.floor(minutes / 60)} giờ ${minutes % 60} phút`;
+  if (minutes < 60) return t('analysis.history.minutes', { m: minutes });
+  return t('analysis.history.hoursMinutes', { h: Math.floor(minutes / 60), m: minutes % 60 });
 }
 
 function HistoryContent() {
+  const { t, formatDateTime } = useI18n();
+  const engineName = (engine: string): string => (ENGINE_NAME_KEYS[engine] ? t(ENGINE_NAME_KEYS[engine]) : engine);
   const params = useSearchParams();
   const { session, datasetId } = useAuth();
   const client = useQueryClient();
@@ -96,65 +99,65 @@ function HistoryContent() {
     } catch (err) { setActionError(errorMessage(err)); }
     finally { setActing(false); }
   }
-  return <AppShell activeKey="analysis" flowStep={3} showFlowNav={false} pageHeader={<div className="lx-head"><div className="lx-head__text"><h1 className="lx-h1">Execution History</h1><p className="lx-lead">Theo dõi từng lần chạy và kết quả của từng engine. Engine lỗi hoặc chưa chạy được ghi rõ là Failed, Partial hoặc Not checked.</p></div></div>}>
+  return <AppShell activeKey="analysis" flowStep={3} showFlowNav={false} pageHeader={<div className="lx-head"><div className="lx-head__text"><h1 className="lx-h1">{t('layout.flow.analysis.history')}</h1><p className="lx-lead">{t('analysis.history.lead')}</p></div></div>}>
     <div className="lx-cols">
-      <section className="lx-card lx-main" aria-label="Các lần chạy">
+      <section className="lx-card lx-main" aria-label={t('analysis.history.runs')}>
         <FlowNav flow="analysis" currentStep={3} variant="tabs" inCard />
-        <header className="lx-card__head"><h2 className="lx-h2">Các lần chạy</h2><span className="lx-hint">{datasetId === null ? 'Chưa chọn Dataset' : `Dataset #${datasetId}`}</span></header>
+        <header className="lx-card__head"><h2 className="lx-h2">{t('analysis.history.runs')}</h2><span className="lx-hint">{datasetId === null ? t('analysis.history.noDataset') : `Dataset #${datasetId}`}</span></header>
         <div className="lx-card__body"><DatasetPicker onChange={(nextDatasetId) => { setChosenId(null); if (datasetId !== null && nextDatasetId !== datasetId) setIgnoreQueryRun(true); setRunCursor(null); setShardCursor(null); setCandidateCursor(null); }} /></div>
-        {!datasetId && <div className="lx-card__body lx-muted">Chọn Dataset để xem lịch sử.</div>}
+        {!datasetId && <div className="lx-card__body lx-muted">{t('analysis.history.pickDataset')}</div>}
         {runs.isError && <div role="alert" className="lx-card__body">{errorMessage(runs.error)}</div>}
-        {runs.isLoading && datasetId && <div className="lx-card__body">Đang tải…</div>}
-        {runs.data && <><div className="lx-scroll"><table className="lx-table lx-table--min-520"><thead><tr><th>Quality Control Run</th><th>Snapshot</th><th>Bắt đầu</th><th className="r">Coverage</th><th>Trạng thái</th></tr></thead><tbody>
-          {runs.data.results.map((r) => <tr key={r.id} aria-selected={selectedId === r.id}><td><div className="lx-cell__main lx-mono">#QC-{r.id}</div><button type="button" className="lx-btn lx-btn--sm" onClick={() => { setChosenId(r.id); setIgnoreQueryRun(true); setShardCursor(null); setCandidateCursor(null); }}>Chi tiết</button></td><td className="lx-mono">{snapshotCode(r.snapshot_id)}</td><td className="lx-muted">{formatDateTime(r.created_at)}</td><td className="r">—</td><td><span className={`lx-badge ${statusBadge(r.status)}`}>{runStatusLabel[r.status]}</span></td></tr>)}
-          {runs.data.results.length === 0 && <tr><td colSpan={5}>Chưa có Quality Control Run trong Dataset này.</td></tr>}
+        {runs.isLoading && datasetId && <div className="lx-card__body">{t('analysis.history.loading')}</div>}
+        {runs.data && <><div className="lx-scroll"><table className="lx-table lx-table--min-520"><thead><tr><th>{t('layout.ctx.run')}</th><th>Snapshot</th><th>{t('analysis.history.col.started')}</th><th className="r">{t('common.term.coverage')}</th><th>{t('analysis.history.col.status')}</th></tr></thead><tbody>
+          {runs.data.results.map((r) => <tr key={r.id} aria-selected={selectedId === r.id}><td><div className="lx-cell__main lx-mono">#QC-{r.id}</div><button type="button" className="lx-btn lx-btn--sm" onClick={() => { setChosenId(r.id); setIgnoreQueryRun(true); setShardCursor(null); setCandidateCursor(null); }}>{t('analysis.history.details')}</button></td><td className="lx-mono">{snapshotCode(r.snapshot_id)}</td><td className="lx-muted">{formatDateTime(r.created_at)}</td><td className="r">—</td><td><span className={`lx-badge ${statusBadge(r.status)}`}>{t(runStatusLabel[r.status])}</span></td></tr>)}
+          {runs.data.results.length === 0 && <tr><td colSpan={5}>{t('analysis.history.noRuns')}</td></tr>}
         </tbody></table></div></>}
-        {runs.data?.next && <footer className="lx-card__foot"><button className="lx-btn lx-btn--sm" type="button" onClick={() => setRunCursor(cursorFrom(runs.data?.next))}>Trang tiếp</button></footer>}
+        {runs.data?.next && <footer className="lx-card__foot"><button className="lx-btn lx-btn--sm" type="button" onClick={() => setRunCursor(cursorFrom(runs.data?.next))}>{t('analysis.history.nextPage')}</button></footer>}
       </section>
-      <section className="lx-card lx-side lx-side--wide" aria-label="Chi tiết Quality Control Run">
-        <header className="lx-card__head"><h2 className="lx-h2">Chi tiết {selectedId ? <span className="lx-mono">#QC-{selectedId}</span> : null}</h2>{selected && <span className="lx-hint">Thời gian chạy {runDuration(selected.created_at, selected.finished_at)}</span>}</header>
-        {!selectedId && <div className="lx-card__body lx-muted">Chọn Chi tiết tại một Quality Control Run để xem trạng thái từng engine.</div>}
-        {detail.isLoading && <div className="lx-card__body">Đang tải chi tiết…</div>}
+      <section className="lx-card lx-side lx-side--wide" aria-label={t('analysis.history.detailAria')}>
+        <header className="lx-card__head"><h2 className="lx-h2">{t('analysis.history.details')} {selectedId ? <span className="lx-mono">#QC-{selectedId}</span> : null}</h2>{selected && <span className="lx-hint">{t('analysis.history.duration', { duration: runDuration(t, selected.created_at, selected.finished_at) })}</span>}</header>
+        {!selectedId && <div className="lx-card__body lx-muted">{t('analysis.history.selectHint')}</div>}
+        {detail.isLoading && <div className="lx-card__body">{t('analysis.history.detailLoading')}</div>}
         {detail.isError && <div className="lx-card__body" role="alert">{errorMessage(detail.error)}</div>}
         {selected && <div className="lx-card__body lx-stack lx-stack--3">
           <AnalysisProgress run={selected} ledger={ledger.data} updatedAt={Math.min(detail.dataUpdatedAt, ledger.dataUpdatedAt || detail.dataUpdatedAt)} error={detail.isError ? errorMessage(detail.error) : ledger.isError ? errorMessage(ledger.error) : null} />
-          {(ledger.data ?? []).map((row) => <div key={row.engine} className="lx-stack lx-stack--2"><div className="lx-row lx-row--between"><span>{engineName[row.engine] ?? row.engine}</span><span className={`lx-badge ${statusBadge(row.status)}`}>{engineStatusLabel[row.status]}</span></div>{<ProgressBar label={`Tiến độ ${engineName[row.engine] ?? row.engine}`}
+          {(ledger.data ?? []).map((row) => <div key={row.engine} className="lx-stack lx-stack--2"><div className="lx-row lx-row--between"><span>{engineName(row.engine)}</span><span className={`lx-badge ${statusBadge(row.status)}`}>{t(engineStatusLabel[row.status])}</span></div>{<ProgressBar label={t('analysis.history.engineProgress', { engine: engineName(row.engine) })}
             value={row.total > 0 ? Math.round(100 * (row.completed + row.failed + row.not_checked) / row.total) : undefined}
             active={['queued', 'running'].includes(selected.status) && row.pending > 0}
             paused={detail.isError || ledger.isError || selected.engines.find(engine => engine.engine === row.engine)?.progress?.stale}
             warning={row.status === 'partial' || row.failed > 0} />}{selected.engines.find((engine) => engine.engine === row.engine)?.reason && <span className="lx-hint">{selected.engines.find((engine) => engine.engine === row.engine)?.reason}</span>}</div>)}
-          {ledger.isLoading && <span className="lx-muted">Đang tải Coverage theo engine…</span>}
+          {ledger.isLoading && <span className="lx-muted">{t('analysis.history.coverageLoading')}</span>}
           {ledger.isError && <span role="alert">{errorMessage(ledger.error)}</span>}
-          {candidates.data && <div className="lx-callout lx-callout--info"><span className="lx-callout__text">Candidate: {candidates.data.raw_count === null ? '' : `${candidates.data.raw_count} bản ghi thô → `}{candidates.data.dedup_count} sau khi gộp trùng. {reviewReady ? 'Hàng đợi Review đã sẵn sàng.' : ['queued', 'running'].includes(selected.status) ? 'Hàng đợi Review sẽ sẵn sàng khi run kết thúc.' : 'Run chưa có hàng đợi Review. Tạo run mới để phân tích lại.'}</span></div>}
+          {candidates.data && <div className="lx-callout lx-callout--info"><span className="lx-callout__text">{candidates.data.raw_count === null ? t('analysis.cand.dedupOnly', { dedup: candidates.data.dedup_count }) : t('analysis.cand.rawToDedup', { raw: candidates.data.raw_count, dedup: candidates.data.dedup_count })} {reviewReady ? t('analysis.history.queueReady') : ['queued', 'running'].includes(selected.status) ? t('analysis.history.queueSoon') : t('analysis.history.queueNone')}</span></div>}
           <div className="lx-actions">
-            {canManage && !selected.is_final && ['partial', 'failed', 'completed', 'cancelled'].includes(selected.status) && selected.engines.filter(engine => engine.status === 'failed' || engine.status === 'partial' || (engine.failed_units ?? 0) > 0 || (engine.progress?.skipped ?? 0) > 0).map(engine => <button key={engine.engine} className="lx-btn" type="button" disabled={acting} onClick={() => act('retry', engine.engine as RetryEngine)}>Chạy lại {engine.engine === 'vlm' ? 'VLM' : engineName[engine.engine] ?? engine.engine}</button>)}
-            <Link className="lx-btn lx-btn--primary" href={`/review?run=${selected.id}`}>Mở Review Queues →</Link>
+            {canManage && !selected.is_final && ['partial', 'failed', 'completed', 'cancelled'].includes(selected.status) && selected.engines.filter(engine => engine.status === 'failed' || engine.status === 'partial' || (engine.failed_units ?? 0) > 0 || (engine.progress?.skipped ?? 0) > 0).map(engine => <button key={engine.engine} className="lx-btn" type="button" disabled={acting} onClick={() => act('retry', engine.engine as RetryEngine)}>{t('analysis.history.rerun', { engine: engine.engine === 'vlm' ? 'VLM' : engineName(engine.engine) })}</button>)}
+            <Link className="lx-btn lx-btn--primary" href={`/review?run=${selected.id}`}>{t('analysis.history.openReview')}</Link>
           </div>
-          {selected.engines.some(engine => (engine.failed_units ?? 0) > 0 || ['partial', 'failed'].includes(engine.status)) && <p className="lx-hint">Chạy lại riêng phần lỗi của engine được chọn. Giữ kết quả thành công và hàng đợi Review đã công bố.</p>}
+          {selected.engines.some(engine => (engine.failed_units ?? 0) > 0 || ['partial', 'failed'].includes(engine.status)) && <p className="lx-hint">{t('analysis.history.rerunHint')}</p>}
           {actionError && <p role="alert" className="lx-callout">{actionError}</p>}
         </div>}
       </section>
     </div>
-    {selectedId && datasetId && <section className="lx-card" aria-label="Dữ liệu kỹ thuật Quality Control Run">
+    {selectedId && datasetId && <section className="lx-card" aria-label={t('analysis.history.techAria')}>
       <div className="lx-card__body lx-stack">
-      <h2 className="lx-h2">Dữ liệu kỹ thuật <span className="lx-mono">#QC-{selectedId}</span></h2>
+      <h2 className="lx-h2">{t('analysis.history.tech')} <span className="lx-mono">#QC-{selectedId}</span></h2>
       {detail.isError && <p role="alert">{errorMessage(detail.error)}</p>}
-      {detail.isLoading && <p>Đang tải chi tiết…</p>}
-      {selected && <><div className="lx-execution-summary"><span>Snapshot {snapshotCode(selected.snapshot_id)}</span><span>Phiên bản cấu hình v{selected.config_version_id}</span><span>Seed {selected.seed}</span><strong>{runStatusLabel[selected.status]}</strong></div>
-        {selected.status === 'queued' && detail.dataUpdatedAt - new Date(selected.created_at).getTime() > 120_000 && <p role="alert" className="lx-callout">Quality Control Run đã chờ hơn 2 phút và chưa bắt đầu. Kiểm tra worker và việc điều phối; không xem trạng thái đang chờ là kết quả kiểm tra.</p>}
-        {canManage && ['queued', 'running'].includes(selected.status) && <div className="lx-execution-actions"><button className="lx-btn" type="button" disabled={acting} onClick={() => act('cancel')}>Hủy run</button></div>}
+      {detail.isLoading && <p>{t('analysis.history.detailLoading')}</p>}
+      {selected && <><div className="lx-execution-summary"><span>Snapshot {snapshotCode(selected.snapshot_id)}</span><span>{t('analysis.history.configVersion', { id: selected.config_version_id })}</span><span>Seed {selected.seed}</span><strong>{t(runStatusLabel[selected.status])}</strong></div>
+        {selected.status === 'queued' && detail.dataUpdatedAt - new Date(selected.created_at).getTime() > 120_000 && <p role="alert" className="lx-callout">{t('analysis.history.stuck')}</p>}
+        {canManage && ['queued', 'running'].includes(selected.status) && <div className="lx-execution-actions"><button className="lx-btn" type="button" disabled={acting} onClick={() => act('cancel')}>{t('analysis.history.cancelRun')}</button></div>}
         {actionError && <p role="alert" className="lx-callout">{actionError}</p>}
-        <h3>Coverage ledger theo engine</h3>
+        <h3>{t('analysis.history.ledger')}</h3>
         {ledger.isError && <p role="alert">{errorMessage(ledger.error)}</p>}
-        {ledger.data && <div className="lx-execution-scroll"><table className="lx-table"><thead><tr><th>Engine</th><th>Trạng thái</th><th>Coverage</th><th>Completed</th><th>Failed</th><th>Pending</th><th>Not checked</th></tr></thead><tbody>{ledger.data.map((row) => <React.Fragment key={row.engine}><tr><td>{engineName[row.engine] ?? row.engine}{row.required ? ' · bắt buộc' : ''}</td><td><span className={`lx-badge lx-engine-status--${row.status}`}>{engineStatusLabel[row.status]}</span></td><td>{row.coverage === null ? 'N/A' : `${Math.round(row.coverage * 100)}%`} ({row.completed}/{row.eligible})</td><td>{row.completed}</td><td>{row.failed}</td><td>{row.pending}</td><td>{row.not_checked}</td></tr>
-          {row.excluded > 0 && <tr><td colSpan={7}><div className="lx-execution-warning" role="note">⚠ {row.excluded} {row.unit} bị loại khỏi mẫu số coverage: {exclusionText(row)}. Applicability version: {row.applicability_version}.</div></td></tr>}
-          {row.not_checked > row.excluded && <tr><td colSpan={7}>Not checked: {Object.entries(row.not_checked_reasons).filter(([reason, count]) => count > 0 && !['not_applicable', 'not_triggered'].includes(reason)).map(([reason, count]) => `${reason}: ${count}`).join(' · ')}</td></tr>}
+        {ledger.data && <div className="lx-execution-scroll"><table className="lx-table"><thead><tr><th>Engine</th><th>{t('analysis.history.col.status')}</th><th>{t('common.term.coverage')}</th><th>{t('analysis.history.col.completed')}</th><th>{t('analysis.history.col.failed')}</th><th>{t('analysis.history.col.pending')}</th><th>{t('analysis.history.col.notChecked')}</th></tr></thead><tbody>{ledger.data.map((row) => <React.Fragment key={row.engine}><tr><td>{engineName(row.engine)}{row.required ? ` · ${t('analysis.history.required')}` : ''}</td><td><span className={`lx-badge lx-engine-status--${row.status}`}>{t(engineStatusLabel[row.status])}</span></td><td>{row.coverage === null ? 'N/A' : `${Math.round(row.coverage * 100)}%`} ({row.completed}/{row.eligible})</td><td>{row.completed}</td><td>{row.failed}</td><td>{row.pending}</td><td>{row.not_checked}</td></tr>
+          {row.excluded > 0 && <tr><td colSpan={7}><div className="lx-execution-warning" role="note">⚠ {t('analysis.history.excluded', { n: row.excluded, unit: row.unit, reasons: exclusionText(row), version: row.applicability_version })}</div></td></tr>}
+          {row.not_checked > row.excluded && <tr><td colSpan={7}>{t('analysis.history.notCheckedPrefix')} {Object.entries(row.not_checked_reasons).filter(([reason, count]) => count > 0 && !['not_applicable', 'not_triggered'].includes(reason)).map(([reason, count]) => `${reason}: ${count}`).join(' · ')}</td></tr>}
         </React.Fragment>)}</tbody></table></div>}
-        <h3>Trạng thái shard</h3>
+        <h3>{t('analysis.history.shards')}</h3>
         {shards.isError && <p role="alert">{errorMessage(shards.error)}</p>}
-        {shards.data && <div className="lx-execution-scroll"><table className="lx-table"><thead><tr><th>Shard</th><th>Engine</th><th>Trạng thái</th><th>Lần thử</th><th>Lỗi cuối</th></tr></thead><tbody>{shards.data.results.map((s) => <tr key={s.id}><td>{s.shard_key}</td><td>{engineName[s.engine] ?? s.engine}</td><td>{s.status}</td><td>{s.attempt}</td><td>{s.last_error || '—'}</td></tr>)}{shards.data.results.length === 0 && <tr><td colSpan={5}>Chưa có shard.</td></tr>}</tbody></table></div>}
-        {shards.data?.next && <button type="button" className="lx-btn lx-btn--sm" onClick={() => setShardCursor(cursorFrom(shards.data?.next))}>Trang shard tiếp</button>}
-        <h3>Danh sách candidate và evidence</h3>
+        {shards.data && <div className="lx-execution-scroll"><table className="lx-table"><thead><tr><th>Shard</th><th>Engine</th><th>{t('analysis.history.col.status')}</th><th>{t('analysis.history.col.attempt')}</th><th>{t('analysis.history.col.lastError')}</th></tr></thead><tbody>{shards.data.results.map((s) => <tr key={s.id}><td>{s.shard_key}</td><td>{engineName(s.engine)}</td><td>{s.status}</td><td>{s.attempt}</td><td>{s.last_error || '—'}</td></tr>)}{shards.data.results.length === 0 && <tr><td colSpan={5}>{t('analysis.history.noShards')}</td></tr>}</tbody></table></div>}
+        {shards.data?.next && <button type="button" className="lx-btn lx-btn--sm" onClick={() => setShardCursor(cursorFrom(shards.data?.next))}>{t('analysis.history.nextShards')}</button>}
+        <h3>{t('analysis.history.candidates')}</h3>
         <div className="lx-execution-candidates">
           <CandidateEvidenceList
             candidates={candidates.data?.results}
@@ -170,7 +173,7 @@ function HistoryContent() {
               className="lx-btn lx-btn--sm"
               onClick={() => setCandidateCursor(cursorFrom(candidates.data?.next))}
             >
-              Trang candidate tiếp
+              {t('analysis.history.nextCandidates')}
             </button>
           )}
         </div>
@@ -180,6 +183,11 @@ function HistoryContent() {
   </AppShell>;
 }
 
+function HistoryFallback() {
+  return <div>{useI18n().t('analysis.history.loadingHistory')}</div>;
+}
+
 export default function ExecutionHistoryPage() {
-  return <AuthGuard permissionCheck={canAccessAnalysis} requiredPermissionName="Quyền Phân tích Chất lượng"><Suspense fallback={<div>Đang tải lịch sử…</div>}><HistoryContent /></Suspense></AuthGuard>;
+  const { t } = useI18n();
+  return <AuthGuard permissionCheck={canAccessAnalysis} requiredPermissionName={t('analysis.config.permissionName')}><Suspense fallback={<HistoryFallback />}><HistoryContent /></Suspense></AuthGuard>;
 }

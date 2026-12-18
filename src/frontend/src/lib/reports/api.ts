@@ -1,5 +1,7 @@
 import type { components } from '@/lib/api/contract';
 import { apiClient, ApiRequestError } from '@/lib/api/client';
+import { translate, type Locale, type MessageKey, type TFunction } from '@/lib/i18n';
+import { INTL_TAG } from '@/lib/i18n/config';
 
 // MBE-01: gate, waiver, reference, KPI evaluation và báo cáo hiệu quả (docs/04-api/openapi.yaml).
 export type GateResult = components['schemas']['GateResult'];
@@ -110,49 +112,54 @@ export async function getEffectivenessReport(evaluationId: number, signal?: Abor
   return data;
 }
 
-export const GATE_CONDITION_LABELS: Record<GateConditionName, string> = {
-  coverage: 'Coverage',
-  open_critical_issues: 'Lỗi nghiêm trọng',
-  rework_verified: 'Rework',
-  residual: 'Lỗi còn sót',
-  agreement: 'Mức thống nhất của reviewer',
+// Bảng nhãn chỉ giữ KEY dịch; dịch lúc render bằng t(key) (không dựng chuỗi ở mức module).
+export const GATE_CONDITION_LABEL_KEYS: Record<GateConditionName, MessageKey> = {
+  coverage: 'reports.gate.condition.coverage',
+  open_critical_issues: 'reports.gate.condition.open_critical_issues',
+  rework_verified: 'reports.gate.condition.rework_verified',
+  residual: 'reports.gate.condition.residual',
+  agreement: 'reports.gate.condition.agreement',
 };
 
-export const SOURCE_REASON_LABELS: Record<string, string> = {
-  selected_final: 'Theo run cuối đủ điều kiện',
-  no_valid_final: 'Chưa có run cuối đủ điều kiện, dùng run gốc',
-  origin_has_open_issue: 'Run gốc còn issue mở, dùng run gốc',
+export const SOURCE_REASON_KEYS: Record<string, MessageKey> = {
+  selected_final: 'reports.sourceReason.selected_final',
+  no_valid_final: 'reports.sourceReason.no_valid_final',
+  origin_has_open_issue: 'reports.sourceReason.origin_has_open_issue',
 };
 
-export function sourceReasonLabel(reason: string | null | undefined): string {
+/** Nhãn lý do chọn run nguồn. Trong component hãy truyền `t` từ useT(); không truyền thì dùng ngôn ngữ của tài liệu (chỉ an toàn sau khi hydrate). */
+export function sourceReasonLabel(reason: string | null | undefined, t: TFunction = translate): string {
   if (!reason) return '';
-  return SOURCE_REASON_LABELS[reason] ?? reason;
+  const key = SOURCE_REASON_KEYS[reason];
+  return key ? t(key) : reason;
 }
 
-export function percent(value: number | null | undefined, digits = 1): string | null {
+/** Tỷ lệ dạng `85.0%`. Khi truyền `locale` dùng dấu thập phân theo ngôn ngữ; không truyền thì giữ dạng cũ. */
+export function percent(value: number | null | undefined, digits = 1, locale?: Locale): string | null {
   if (value === null || value === undefined || Number.isNaN(value)) return null;
+  if (locale) return value.toLocaleString(INTL_TAG[locale], { style: 'percent', minimumFractionDigits: digits, maximumFractionDigits: digits });
   return `${(value * 100).toFixed(digits)}%`;
 }
 
-export const EXPORT_FORMATS: ReadonlyArray<{ key: ReportExportFormat; label: string; note: string }> = [
-  { key: 'pdf', label: 'PDF', note: 'Bản đọc, kèm biểu đồ' },
-  { key: 'csv', label: 'CSV', note: 'Bảng số liệu' },
-  { key: 'json', label: 'JSON', note: 'Gói báo cáo kèm manifest' },
+export const EXPORT_FORMATS: ReadonlyArray<{ key: ReportExportFormat; label: string; noteKey: MessageKey }> = [
+  { key: 'pdf', label: 'PDF', noteKey: 'reports.export.note.pdf' },
+  { key: 'csv', label: 'CSV', noteKey: 'reports.export.note.csv' },
+  { key: 'json', label: 'JSON', noteKey: 'reports.export.note.json' },
 ];
 
-export const EXPORT_STATUS_LABELS: Record<ReportExport['status'], string> = {
-  queued: 'Đang xếp hàng',
-  running: 'Đang tạo',
-  completed: 'Sẵn sàng',
-  failed: 'Lỗi',
+export const EXPORT_STATUS_KEYS: Record<ReportExport['status'], MessageKey> = {
+  queued: 'reports.export.status.queued',
+  running: 'reports.export.status.running',
+  completed: 'reports.export.status.completed',
+  failed: 'reports.export.status.failed',
 };
 
 /** IssueFamily (contract): E1 thiếu box, E2 sai lớp, E3 trùng box, structural cảnh báo cấu trúc. */
-export const ISSUE_FAMILY_LABELS: Record<string, string> = {
-  E1: 'Thiếu object',
-  E2: 'Sai nhãn',
-  E3: 'Trùng / chồng lấn',
-  structural: 'Cảnh báo cấu trúc',
+export const ISSUE_FAMILY_KEYS: Record<string, MessageKey> = {
+  E1: 'reports.family.E1',
+  E2: 'reports.family.E2',
+  E3: 'reports.family.E3',
+  structural: 'reports.family.structural',
 };
 
 /** Trạng thái issue đã xác nhận nhưng chưa đóng (state-machines §3). */
@@ -163,18 +170,4 @@ export function requiredCoverage(entries: readonly LedgerEntry[]): number | null
   const required = entries.filter((e) => e.required !== false);
   const eligible = required.reduce((sum, e) => sum + e.eligible, 0);
   return eligible ? required.reduce((sum, e) => sum + e.completed, 0) / eligible : null;
-}
-
-export function formatDate(value: string | null | undefined): string | null {
-  if (!value) return null;
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return null;
-  return date.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' });
-}
-
-export function formatDateTime(value: string | null | undefined): string | null {
-  if (!value) return null;
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return null;
-  return `${date.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' })} ${date.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}`;
 }

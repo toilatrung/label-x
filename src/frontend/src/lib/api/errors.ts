@@ -1,34 +1,41 @@
 import type { components } from './contract';
+import { translate } from '@/lib/i18n/translate';
+import type { MessageKey } from '@/lib/i18n/messages';
 
 export type ErrorCode = components['schemas']['ErrorCode'];
 
 // The contract is the source of codes. TypeScript rejects missing or extra entries.
-export const ERROR_MESSAGES = {
-  VALIDATION_ERROR: 'Dữ liệu không hợp lệ. Vui lòng kiểm tra và thử lại.',
-  INVALID_CREDENTIALS: 'Tên đăng nhập hoặc mật khẩu không chính xác.',
-  NOT_AUTHENTICATED: 'Phiên đăng nhập đã hết hạn hoặc bạn chưa đăng nhập. Vui lòng đăng nhập lại.',
-  FORBIDDEN: 'Bạn không có quyền thực hiện thao tác này.',
-  OUT_OF_SCOPE: 'Dataset nằm ngoài phạm vi được cấp quyền của bạn.',
-  SELF_REVIEW_FORBIDDEN: 'Bạn không được review annotation do chính mình thực hiện.',
-  SAME_REQUESTER_APPROVER: 'Người duyệt phải khác người yêu cầu, kể cả khi dùng tài khoản khác.',
-  IDENTITY_MAPPING_MISSING: 'Tài khoản chưa được liên kết với CVAT. Vui lòng liên hệ quản trị viên.',
-  NOT_FOUND: 'Không tìm thấy tài nguyên yêu cầu. Vui lòng kiểm tra thông tin và thử lại.',
-  LEASE_CONFLICT: 'Quyền giữ frame đã hết hạn hoặc thuộc người khác. Vui lòng tải lại.',
-  INVALID_TRANSITION: 'Không thể thực hiện thao tác ở trạng thái hiện tại. Vui lòng tải lại.',
-  REVISION_UNCHANGED: 'Revision chưa thay đổi. Vui lòng hoàn tất sửa annotation trước khi thử lại.',
-  IDEMPOTENCY_KEY_REUSED: 'Mã yêu cầu đã được dùng với nội dung khác. Vui lòng tải lại và thử lại.',
-  SCOPE_BUSY: 'Phạm vi này đang được xử lý. Vui lòng chờ rồi thử lại.',
-  ISSUE_EXISTS: 'Issue đã tồn tại cho annotation và rule này. Vui lòng kiểm tra Issue hiện có.',
-  BUSINESS_RULE_UNMET: 'Chưa đủ điều kiện thực hiện thao tác. Vui lòng kiểm tra các yêu cầu liên quan.',
-  INSUFFICIENT_SAMPLE: 'Chưa đủ mẫu để đánh giá. Vui lòng bổ sung mẫu và thử lại.',
-  POLICY_NOT_CONFIGURED: 'Chính sách review chưa được cấu hình. Vui lòng liên hệ quản trị viên.',
-  POLICY_VERSION_MISMATCH: 'Phiên bản chính sách không khớp. Vui lòng tải lại và thử lại.',
-} satisfies Record<ErrorCode, string>;
+const ERROR_CODE_KEYS = {
+  VALIDATION_ERROR: 'errors.code.VALIDATION_ERROR',
+  INVALID_CREDENTIALS: 'errors.code.INVALID_CREDENTIALS',
+  NOT_AUTHENTICATED: 'errors.code.NOT_AUTHENTICATED',
+  FORBIDDEN: 'errors.code.FORBIDDEN',
+  OUT_OF_SCOPE: 'errors.code.OUT_OF_SCOPE',
+  SELF_REVIEW_FORBIDDEN: 'errors.code.SELF_REVIEW_FORBIDDEN',
+  SAME_REQUESTER_APPROVER: 'errors.code.SAME_REQUESTER_APPROVER',
+  IDENTITY_MAPPING_MISSING: 'errors.code.IDENTITY_MAPPING_MISSING',
+  NOT_FOUND: 'errors.code.NOT_FOUND',
+  LEASE_CONFLICT: 'errors.code.LEASE_CONFLICT',
+  INVALID_TRANSITION: 'errors.code.INVALID_TRANSITION',
+  REVISION_UNCHANGED: 'errors.code.REVISION_UNCHANGED',
+  IDEMPOTENCY_KEY_REUSED: 'errors.code.IDEMPOTENCY_KEY_REUSED',
+  SCOPE_BUSY: 'errors.code.SCOPE_BUSY',
+  ISSUE_EXISTS: 'errors.code.ISSUE_EXISTS',
+  BUSINESS_RULE_UNMET: 'errors.code.BUSINESS_RULE_UNMET',
+  INSUFFICIENT_SAMPLE: 'errors.code.INSUFFICIENT_SAMPLE',
+  POLICY_NOT_CONFIGURED: 'errors.code.POLICY_NOT_CONFIGURED',
+  POLICY_VERSION_MISMATCH: 'errors.code.POLICY_VERSION_MISMATCH',
+} as const satisfies Record<ErrorCode, MessageKey>;
 
-export const CSRF_ERROR_MESSAGE = 'Mã bảo vệ của phiên không hợp lệ hoặc đã bị thay thế (ví dụ do cookie của ứng dụng khác cùng host). Vui lòng tải lại trang và thử lại.';
-export const NETWORK_ERROR_MESSAGE = 'Không kết nối được máy chủ. Vui lòng thử lại.';
-export const FALLBACK_ERROR_MESSAGE = 'Không thể xử lý yêu cầu. Vui lòng thử lại.';
-export const SERVER_ERROR_MESSAGE = 'Máy chủ gặp lỗi. Vui lòng thử lại sau.';
+/** Message per contract error code, resolved in the active language on every read. */
+export const ERROR_MESSAGES = Object.defineProperties({}, Object.fromEntries(
+  Object.entries(ERROR_CODE_KEYS).map(([code, key]) => [code, { enumerable: true, get: () => translate(key) }]),
+)) as Record<ErrorCode, string>;
+
+export const csrfErrorMessage = () => translate('errors.csrf');
+export const networkErrorMessage = () => translate('errors.network');
+export const fallbackErrorMessage = () => translate('errors.fallback');
+export const serverErrorMessage = () => translate('errors.server');
 
 type ErrorDetail = Partial<Omit<components['schemas']['Error'], 'code'>> & { code?: string };
 
@@ -45,26 +52,29 @@ export function readErrorDetail(value: unknown): ErrorDetail | undefined {
   };
 }
 
-export function apiErrorMessage(status: number, code?: string, requestId?: string, reason?: string): string {
+export function apiErrorMessage(status: number, code?: string, requestId?: string, reason?: string, serverMessage?: string): string {
   let message: string;
   if (status >= 500 && status < 600) {
     // Do not surface server diagnostics or mislabel a server failure as validation.
-    message = SERVER_ERROR_MESSAGE;
-    if (requestId?.trim()) message += ` Mã yêu cầu: ${requestId.trim()}`;
+    message = serverErrorMessage();
+    if (requestId?.trim()) message += ` ${translate('errors.requestId', { id: requestId.trim() })}`;
   } else if (code === 'FORBIDDEN' && reason === 'csrf') {
-    message = CSRF_ERROR_MESSAGE;
+    message = csrfErrorMessage();
   } else if (code && Object.hasOwn(ERROR_MESSAGES, code)) {
     message = ERROR_MESSAGES[code as ErrorCode];
+  } else if (!code && serverMessage?.trim()) {
+    // No mapped code: keep the backend message as sent.
+    message = serverMessage.trim();
   } else {
     switch (status) {
-      case 0: message = NETWORK_ERROR_MESSAGE; break;
+      case 0: message = networkErrorMessage(); break;
       case 400: message = ERROR_MESSAGES.VALIDATION_ERROR; break;
       case 401: message = ERROR_MESSAGES.NOT_AUTHENTICATED; break;
       case 403: message = ERROR_MESSAGES.FORBIDDEN; break;
       case 404: message = ERROR_MESSAGES.NOT_FOUND; break;
       case 409: message = ERROR_MESSAGES.INVALID_TRANSITION; break;
       case 422: message = ERROR_MESSAGES.BUSINESS_RULE_UNMET; break;
-      default: message = FALLBACK_ERROR_MESSAGE;
+      default: message = fallbackErrorMessage();
     }
   }
   return message;
@@ -78,7 +88,7 @@ export class ApiRequestError extends Error {
     const body = readErrorDetail(detail);
     const requestId = body?.request_id?.trim() || headers?.get('X-Request-ID')?.trim() || undefined;
     const reason = typeof body?.details?.reason === 'string' ? body.details.reason : undefined;
-    super(apiErrorMessage(status, body?.code, requestId, reason));
+    super(apiErrorMessage(status, body?.code, requestId, reason, body?.message));
     this.name = 'ApiRequestError';
     this.detail = body;
     this.requestId = requestId;
@@ -92,5 +102,5 @@ export function isCsrfError(error: unknown): boolean {
 }
 
 export function errorMessage(error: unknown): string {
-  return error instanceof ApiRequestError ? error.message : NETWORK_ERROR_MESSAGE;
+  return error instanceof ApiRequestError ? error.message : networkErrorMessage();
 }

@@ -4,12 +4,12 @@ import { ApiExplorer } from '@/app/swagger/ApiExplorer';
 import { API_ENDPOINTS, API_NAVIGATION } from '@/lib/api-explorer/catalog';
 import { STATUS_RESPONSE_EXAMPLES } from '@/lib/api-explorer/status-examples';
 
-describe('API Explorer', () => {
+describe('Trình khám phá API', () => {
   it('shows backend and product API operations as available data sources', () => {
     render(<ApiExplorer />);
-    expect(screen.getByRole('heading', { name: 'API Explorer' })).toBeInTheDocument();
-    expect(screen.getAllByText('Backend API').length).toBeGreaterThan(0);
-    expect(screen.getAllByText('Product API').length).toBeGreaterThan(0);
+    expect(screen.getByRole('heading', { name: 'Trình khám phá API' })).toBeInTheDocument();
+    expect(screen.getAllByText('API backend').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('API sản phẩm').length).toBeGreaterThan(0);
     expect(screen.getByText('/api/auth/session/')).toBeInTheDocument();
     expect(screen.getByText('/api/evaluations/{id}/')).toBeInTheDocument();
     expect(screen.getByText('/api/rework/{id}/current-revision/')).toBeInTheDocument();
@@ -17,7 +17,7 @@ describe('API Explorer', () => {
 
   it('filters operations by connection status and search text', () => {
     render(<ApiExplorer />);
-    fireEvent.click(screen.getByRole('button', { name: /Product API/ }));
+    fireEvent.click(screen.getByRole('button', { name: /API sản phẩm/ }));
     expect(screen.queryByText('/api/auth/session/')).not.toBeInTheDocument();
     expect(screen.getByText('/api/evaluations/{id}/')).toBeInTheDocument();
 
@@ -79,6 +79,6 @@ describe('API Explorer', () => {
     expect(screen.getByText('/api/decision-cases/')).toBeInTheDocument();
     expect(screen.getByText('/api/calibration/assignments/')).toBeInTheDocument();
     expect(screen.getByText('/api/releases/{id}/manifest/')).toBeInTheDocument();
-    expect(screen.getAllByText('Design').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Thiết kế').length).toBeGreaterThan(0);
   });
 });

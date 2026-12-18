@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { apiClient } from '@/lib/api/client';
 import { readErrorDetail } from '@/lib/api/errors';
 import type { components } from '@/lib/api/contract';
+import { useT, type TFunction } from '@/lib/i18n';
 
 type Lease = components['schemas']['Lease'];
 
@@ -27,7 +28,8 @@ export interface UseLeaseManagerOptions {
 function computeLeaseState(
   frameId: number,
   currentUserId: number | null | undefined,
-  lease: Lease | null
+  lease: Lease | null,
+  t: TFunction
 ) {
   if (!lease) {
     return {
@@ -45,7 +47,7 @@ function computeLeaseState(
       validLease: null,
       isExpired: true,
       isHolderMismatch: false,
-      leaseError: 'Lease không khớp với frameId hiện tại (cross-frame lease forbidden).',
+      leaseError: t('review.lease.crossFrame'),
       remainingSeconds: 0,
     };
   }
@@ -56,7 +58,7 @@ function computeLeaseState(
       validLease: lease,
       isExpired: false,
       isHolderMismatch: true,
-      leaseError: 'Thiếu thông tin người dùng: không thể xác thực quyền giữ lease.',
+      leaseError: t('review.lease.noUser'),
       remainingSeconds: 0,
     };
   }
@@ -67,7 +69,7 @@ function computeLeaseState(
       validLease: lease,
       isExpired: false,
       isHolderMismatch: true,
-      leaseError: 'Lease thuộc về người dùng khác (holder mismatch). Quyền ghi bị khóa.',
+      leaseError: t('review.lease.holderMismatch'),
       remainingSeconds: 0,
     };
   }
@@ -80,8 +82,8 @@ function computeLeaseState(
       isExpired: true,
       isHolderMismatch: false,
       leaseError: !Number.isFinite(expiresAtMs)
-        ? 'Thời hạn lease không hợp lệ (NaN/invalid date).'
-        : 'Lease đã hết hạn ngay từ khi khởi tạo.',
+        ? t('review.lease.invalidExpiry')
+        : t('review.lease.expiredOnInit'),
       remainingSeconds: 0,
     };
   }
@@ -106,6 +108,7 @@ export function useLeaseManager({
   onLeaseUpdated,
   renewThresholdSeconds = null,
 }: UseLeaseManagerOptions) {
+  const t = useT();
   const contextKey = `${frameId}:${currentUserId ?? 'anon'}:${initialLease?.id ?? 'none'}`;
   const [prevContextKey, setPrevContextKey] = useState<string>(contextKey);
 
@@ -119,7 +122,7 @@ export function useLeaseManager({
 
   const generationRef = useRef<number>(0);
 
-  const initialComputed = computeLeaseState(frameId, currentUserId, initialLease);
+  const initialComputed = computeLeaseState(frameId, currentUserId, initialLease, t);
   const [lease, setLease] = useState<Lease | null>(initialComputed.validLease);
   const [isExpired, setIsExpired] = useState<boolean>(initialComputed.isExpired);
   const [isHolderMismatch, setIsHolderMismatch] = useState<boolean>(initialComputed.isHolderMismatch);
@@ -138,7 +141,7 @@ export function useLeaseManager({
   // Synchronously resync state when frame, user, or initialLease context changes
   if (contextKey !== prevContextKey) {
     setPrevContextKey(contextKey);
-    const updated = computeLeaseState(frameId, currentUserId, initialLease);
+    const updated = computeLeaseState(frameId, currentUserId, initialLease, t);
     setLease(updated.validLease);
     setIsExpired(updated.isExpired);
     setIsHolderMismatch(updated.isHolderMismatch);
@@ -197,20 +200,20 @@ export function useLeaseManager({
       if (response.status === 409) {
         contextRef.current.isConflict = true;
         setIsExpired(true);
-        setLeaseError('Xung đột lease (409 Conflict): Quyền giữ frame đã hết hạn hoặc được cấp cho người khác.');
+        setLeaseError(t('review.lease.conflict'));
         onConflict?.();
         onExpired?.();
         return;
       }
 
       if (response.status === 403) {
-        setLeaseError('Truy cập bị từ chối khi gia hạn lease (403 Forbidden).');
+        setLeaseError(t('review.lease.renewForbidden'));
         return;
       }
 
       if (error || !data) {
         const detail = readErrorDetail(error);
-        setLeaseError(detail?.message || 'Lỗi mạng khi gia hạn lease.');
+        setLeaseError(detail?.message || t('review.lease.renewNetwork'));
         return;
       }
 
@@ -224,7 +227,7 @@ export function useLeaseManager({
         returnedExpiresAtMs <= Date.now()
       ) {
         setIsExpired(true);
-        setLeaseError('Phản hồi gia hạn lease không hợp lệ hoặc đã hết hạn.');
+        setLeaseError(t('review.lease.renewInvalid'));
         return;
       }
 
@@ -237,14 +240,14 @@ export function useLeaseManager({
       onLeaseUpdated?.(data);
     } catch {
       if (isMountedRef.current && reqGen === generationRef.current) {
-        setLeaseError('Lỗi kết nối mạng khi gia hạn lease.');
+        setLeaseError(t('review.lease.renewConnection'));
       }
     } finally {
       if (isMountedRef.current && reqGen === generationRef.current) {
         setIsRenewing(false);
       }
     }
-  }, [enabled, frameId, currentUserId, isExpired, isHolderMismatch, isRenewing, onConflict, onExpired, onLeaseUpdated]);
+  }, [enabled, frameId, currentUserId, isExpired, isHolderMismatch, isRenewing, onConflict, onExpired, onLeaseUpdated, t]);
 
   // Check remaining seconds and auto-renew timer
   // Automatically stops when !enabled, expired, holder mismatched, or no lease
@@ -256,7 +259,7 @@ export function useLeaseManager({
       if (!Number.isFinite(currentExpiryMs) || currentExpiryMs <= Date.now()) {
         setIsExpired(true);
         setRemainingSeconds(0);
-        setLeaseError('Lease đã hết hạn.');
+        setLeaseError(t('review.lease.expired'));
         onExpired?.();
       } else {
         const diff = Math.floor((currentExpiryMs - Date.now()) / 1000);
@@ -275,7 +278,7 @@ export function useLeaseManager({
     }, 1000);
 
     return () => clearInterval(interval);
-  }, [enabled, lease, isExpired, isHolderMismatch, renewThresholdSeconds, isRenewing, renewLease, onExpired]);
+  }, [enabled, lease, isExpired, isHolderMismatch, renewThresholdSeconds, isRenewing, renewLease, onExpired, t]);
 
   return {
     lease,

@@ -89,7 +89,7 @@ async function setup(
   return { api, mappingCalls, configCalls };
 }
 
-describe('Rules & Thresholds page (T-017 & T-029)', () => {
+describe('Quy tắc & Ngưỡng page (T-017 & T-029)', () => {
   it('renders mapping table and restricts engine config viewing for reviewer', async () => {
     const { configCalls } = await setup('reviewer', () =>
       json({
@@ -135,14 +135,14 @@ describe('Rules & Thresholds page (T-017 & T-029)', () => {
     // Hiển thị đầy đủ các engine
     expect(screen.getByText('Schema / Taxonomy')).toBeDefined();
     expect(within(screen.getByRole('region', { name: 'Cấu hình ngưỡng engine' })).getByText('Geometry')).toBeDefined();
-    expect(screen.getByText('Duplicate / Overlap')).toBeDefined();
+    expect(screen.getByText('Trùng lặp / Chồng lấn')).toBeDefined();
     expect(screen.getByText('Mô hình độc lập (Detector)')).toBeDefined();
     expect(screen.getByText('Mô hình thị giác – ngôn ngữ (VLM)')).toBeDefined();
     expect(screen.getByText('Metric')).toBeDefined();
 
     // Hiển thị ngưỡng hiệu lực từ params
     const engineThresholds = within(screen.getByLabelText('Cấu hình ngưỡng engine'));
-    expect(engineThresholds.getByText(/Intersection over Union ≥ 0.85/)).toBeDefined();
+    expect(engineThresholds.getByText(/Giao trên hợp \(IoU\) ≥ 0.85/)).toBeDefined();
     expect(screen.getByText(/Dung sai biên 2 px · Diện tích tối thiểu 24 px²/)).toBeDefined();
     expect(screen.getByText(/Detector v2.3 · Ngưỡng tin cậy ≥ 0.6/)).toBeDefined();
 
@@ -230,7 +230,7 @@ describe('Rules & Thresholds page (T-017 & T-029)', () => {
   });
 });
 
-describe('Rules & Thresholds design regions (FE-09)', () => {
+describe('Quy tắc & Ngưỡng design regions (FE-09)', () => {
   it('renders the three design tabs with locked sample controls and a blocked save button', async () => {
     const { api } = await setup('qalead', () => json({ next: null, previous: null, results: [] }));
     expect(await screen.findByText('S-001')).toBeDefined();
@@ -247,7 +247,7 @@ describe('Rules & Thresholds design regions (FE-09)', () => {
     fireEvent.click(screen.getAllByRole('button', { name: 'Chỉnh quy tắc' })[0]);
     expect(screen.queryByText(/kết nối với server/)).toBeNull();
     fireEvent.click(screen.getByRole('tab', { name: 'Ngưỡng phát hành' }));
-    const coverage = screen.getByLabelText('Coverage tối thiểu để phát hành') as HTMLInputElement;
+    const coverage = screen.getByLabelText('Độ phủ tối thiểu để phát hành') as HTMLInputElement;
     expect(coverage.readOnly).toBe(true);
     expect(coverage.value).toBe('95%');
     fireEvent.click(screen.getByRole('tab', { name: 'Chính sách lấy mẫu' }));

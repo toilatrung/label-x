@@ -133,7 +133,7 @@ describe('Escalations UI (T-039)', () => {
         <AuthProvider><EscalationsPage /></AuthProvider>
       </QueryClientProvider>,
     );
-    const adjudication = await screen.findByRole('tab', { name: /Adjudication/ }).catch(() => null);
+    const adjudication = await screen.findByRole('tab', { name: /Phân xử/ }).catch(() => null);
     if (adjudication) fireEvent.click(adjudication);
     return { api, calls };
   }
@@ -148,7 +148,7 @@ describe('Escalations UI (T-039)', () => {
     expect(screen.getByText(/Vị trí neo:/)).toBeDefined();
     expect(screen.getByText(/Chính sách neo:/)).toBeDefined();
     expect(screen.getAllByRole('columnheader').map((th) => th.textContent)).toEqual([
-      'Engine / Quy tắc', 'Kỳ vọng / Thực tế', 'Dự đoán', 'Độ tin cậy / Intersection over Union']);
+      'Engine / Quy tắc', 'Kỳ vọng / Thực tế', 'Dự đoán', 'Độ tin cậy / Giao trên hợp']);
     expect(screen.queryByText(/Anchor|Policy|Evidence/)).toBeNull();
     expect(screen.getByText('Thực tế: truck')).toBeDefined();
     expect(screen.getByText('Không chắc nhãn xe.')).toBeDefined();
@@ -266,7 +266,7 @@ describe('Escalations UI (T-039)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Mở phân xử' }));
     await waitFor(() => expect(calls.some((call) => new URL(call.url).pathname === '/api/decision-cases/')).toBe(true));
 
-    fireEvent.change(screen.getByLabelText('Case version'), { target: { value: 'v2' } });
+    fireEvent.change(screen.getByLabelText('Phiên bản case'), { target: { value: 'v2' } });
     fireEvent.click(screen.getByRole('button', { name: 'Tra cứu' }));
     await waitFor(() => expect(calls.some((call) => {
       const url = new URL(call.url);
@@ -381,19 +381,19 @@ describe('Escalations UI (T-039)', () => {
         },
       ] });
     });
-    fireEvent.click(screen.getByRole('tab', { name: /Guideline Gaps/ }));
+    fireEvent.click(screen.getByRole('tab', { name: /Khoảng trống Guideline/ }));
     expect(await screen.findByText('GAP-003')).toBeDefined();
     expect(screen.getByText('Pickup có mui')).toBeDefined();
     expect(screen.getByText('Ba case chưa thống nhất')).toBeDefined();
     expect(screen.getByText('QC-00042')).toBeDefined();
     expect(screen.getByText('Đang mở')).toBeDefined();
     expect(screen.getByText('Đã giải quyết · Guideline v2')).toBeDefined();
-    expect(screen.getByRole('tab', { name: /Guideline Gaps/ }).textContent).toContain('2');
+    expect(screen.getByRole('tab', { name: /Khoảng trống Guideline/ }).textContent).toContain('2');
     expect(screen.queryByText('GAP-012')).toBeNull();
     expect(screen.queryByText(/chưa được kết nối với server/)).toBeNull();
     fireEvent.click(screen.getByRole('tab', { name: /Decision Cases/ }));
     expect(await screen.findByText('CASE-040')).toBeDefined();
-    expect(screen.getByRole('tab', { name: /Adjudication/ })).toBeDefined();
+    expect(screen.getByRole('tab', { name: /Phân xử/ })).toBeDefined();
   });
 
   it('shows an error with Thử lại for Guideline Gaps, then recovers', async () => {
@@ -403,12 +403,12 @@ describe('Escalations UI (T-039)', () => {
       if (fail) return Response.json({ code: 'FORBIDDEN', message: 'no' }, { status: 403 });
       return Response.json({ next: null, previous: null, results: [] });
     });
-    fireEvent.click(screen.getByRole('tab', { name: /Guideline Gaps/ }));
-    expect(await screen.findByText('Không tải được Guideline Gaps.')).toBeDefined();
+    fireEvent.click(screen.getByRole('tab', { name: /Khoảng trống Guideline/ }));
+    expect(await screen.findByText('Không tải được Khoảng trống Guideline.')).toBeDefined();
     fail = false;
     fireEvent.click(screen.getByRole('button', { name: 'Thử lại' }));
     expect(await screen.findByText('Chưa có Guideline Gap nào trong phạm vi hiện tại.')).toBeDefined();
-    expect(screen.getByRole('tab', { name: /Guideline Gaps/ }).textContent).toContain('0');
+    expect(screen.getByRole('tab', { name: /Khoảng trống Guideline/ }).textContent).toContain('0');
     expect(calls.filter((call) => new URL(call.url).pathname === '/api/guideline-gaps/').length).toBe(2);
   });
 
@@ -421,9 +421,9 @@ describe('Escalations UI (T-039)', () => {
       if (url.searchParams.get('cursor') === 'p2') return Response.json({ next: null, previous: 'x', results: [gap(1)] });
       return Response.json({ next: 'http://localhost:8000/api/guideline-gaps/?cursor=p2', previous: null, results: [gap(2)] });
     });
-    fireEvent.click(screen.getByRole('tab', { name: /Guideline Gaps/ }));
+    fireEvent.click(screen.getByRole('tab', { name: /Khoảng trống Guideline/ }));
     expect(await screen.findByText('GAP-002')).toBeDefined();
-    expect(screen.getByRole('tab', { name: /Guideline Gaps/ }).textContent).toContain('1+');
+    expect(screen.getByRole('tab', { name: /Khoảng trống Guideline/ }).textContent).toContain('1+');
     fireEvent.click(screen.getByRole('button', { name: 'Trang sau' }));
     expect(await screen.findByText('GAP-001')).toBeDefined();
   });
@@ -447,7 +447,7 @@ describe('Escalations UI (T-039)', () => {
         description: 'Xe tải nhỏ\n\nLý do / bằng chứng: Ba case', status: 'open', guideline_version: 'v1',
         resolved_in_version: null, created_by: 2, created_at: '2026-10-11T02:00:00Z' }] : [] });
     });
-    fireEvent.click(screen.getByRole('tab', { name: /Guideline Gaps/ }));
+    fireEvent.click(screen.getByRole('tab', { name: /Khoảng trống Guideline/ }));
     await screen.findByText('Chưa có Guideline Gap nào trong phạm vi hiện tại.');
     fireEvent.click(screen.getByRole('button', { name: 'Tạo Guideline Gap' }));
     const dialog = screen.getByRole('dialog', { name: 'Tạo Guideline Gap' });

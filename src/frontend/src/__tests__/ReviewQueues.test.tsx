@@ -797,7 +797,7 @@ describe('ReviewQueues Frontend (T-034)', () => {
       expect(screen.queryByRole('table', { name: /Bảng danh sách frame xếp hạng/i })).toBeNull();
       expect(screen.queryByText('Phiên kiểm tra đang giữ (Active Lease)')).toBeNull();
       expect(
-        screen.getByText(/Nhập mã Quality Control Run để tải hàng đợi kiểm tra/i)
+        screen.getByText(/Nhập mã Run kiểm soát chất lượng để tải hàng đợi kiểm tra/i)
       ).toBeDefined();
 
       // No new ranking or claim requests for run 12 sent under dataset 2
@@ -807,7 +807,7 @@ describe('ReviewQueues Frontend (T-034)', () => {
       expect(newCallsForRun12).toHaveLength(0);
 
       // 4. Select a new run explicitly for dataset 2 (Run 99)
-      const runInput = screen.getByLabelText(/Mã Quality Control Run/i);
+      const runInput = screen.getByLabelText(/Mã Run kiểm soát chất lượng/i);
       fireEvent.change(runInput, { target: { value: '99' } });
       const submitBtn = screen.getByRole('button', { name: /Tải hàng đợi/i });
       fireEvent.click(submitBtn);
@@ -1061,7 +1061,7 @@ describe('ReviewQueues Frontend (T-034)', () => {
         fireEvent.click(screen.getByRole('checkbox', { name: 'Chọn tất cả frame có thể kiểm tra trên trang này' }));
         fireEvent.click(screen.getByRole('button', { name: 'Kiểm tra ảnh đã chọn' }));
       }
-      expect(await screen.findByRole('region', { name: /Không gian kiểm tra Review Workspace/i })).toBeDefined();
+      expect(await screen.findByRole('region', { name: /Không gian kiểm tra review/i })).toBeDefined();
       const claims = calls.filter(request => new URL(request.url).pathname === '/api/queues/risk/next/');
       expect(claims).toHaveLength(2);
       expect(await claims[0].clone().json()).toEqual({ run_id: 12, frame_id: 340 });
@@ -1252,7 +1252,7 @@ describe('ReviewQueues Frontend (T-034)', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Bắt đầu kiểm tra Task #10 • Frame #100' }));
 
       expect(
-        await screen.findByRole('region', { name: /Không gian kiểm tra Review Workspace/i })
+        await screen.findByRole('region', { name: /Không gian kiểm tra review/i })
       ).toBeDefined();
       const claimCall = calls.find((c) => c.url.includes('/api/queues/risk/next/'));
       expect(await claimCall!.clone().json()).toEqual({ run_id: 12, frame_id: 340 });
@@ -1272,7 +1272,7 @@ describe('ReviewQueues Frontend (T-034)', () => {
       await screen.findByText('Task #10 • Frame #100');
       fireEvent.click(screen.getByRole('button', { name: 'Bắt đầu kiểm tra Task #10 • Frame #100' }));
 
-      expect(await screen.findByRole('region', { name: /Không gian kiểm tra Review Workspace/i })).toBeDefined();
+      expect(await screen.findByRole('region', { name: /Không gian kiểm tra review/i })).toBeDefined();
       const claimCall = calls.find((c) => c.url.includes('/api/queues/risk/next/'));
       expect(await claimCall!.clone().json()).toEqual({ run_id: 12, frame_id: 340 });
       await waitFor(() => {
@@ -1294,7 +1294,7 @@ describe('ReviewQueues Frontend (T-034)', () => {
 
       expect(await screen.findByText(/Bạn đang giữ Task #10 • Frame #100 \(Frame ID 340\)/)).toBeDefined();
       expect(screen.getByText('Phiên kiểm tra đang giữ (Active Lease)')).toBeDefined();
-      expect(screen.queryByRole('region', { name: /Không gian kiểm tra Review Workspace/i })).toBeNull();
+      expect(screen.queryByRole('region', { name: /Không gian kiểm tra review/i })).toBeNull();
     });
 
     it('shows missing reviewer or author identity beside the selected frame after loading stops', async () => {
@@ -1314,7 +1314,7 @@ describe('ReviewQueues Frontend (T-034)', () => {
       expect(alert.textContent).toContain('reviewer hoặc người gán nhãn');
       expect(alert.textContent).toContain('tạo snapshot và run mới');
       expect(button).not.toBeDisabled();
-      expect(screen.queryByRole('region', { name: /Không gian kiểm tra Review Workspace/i })).toBeNull();
+      expect(screen.queryByRole('region', { name: /Không gian kiểm tra review/i })).toBeNull();
     });
 
     it('shows 409 LEASE_CONFLICT when the chosen frame cannot be claimed', async () => {

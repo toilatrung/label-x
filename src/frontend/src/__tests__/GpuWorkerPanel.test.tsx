@@ -78,7 +78,7 @@ it('a stale save does not report success', async () => {
 it('hides worker administration from dataset-scoped users', async () => {
   auth.session.roles = [{ role: 'qc_admin', dataset_id: 1 }];
   render(<ModelsGuidelinesCard />);
-  await screen.findByText('0.85');
+  await screen.findByText('0,85');
   expect(screen.queryByRole('tab', { name: 'GPU Worker' })).toBeNull();
   expect(get.mock.calls.some(([path]) => path.startsWith('/api/gpu-worker/'))).toBe(false);
   expect(get).not.toHaveBeenCalledWith('/api/gpu-worker/config/', expect.anything());
@@ -90,7 +90,7 @@ it('global admin opens the worker tab', async () => {
   await waitFor(() => expect(get).toHaveBeenCalledWith('/api/gpu-worker/config/', expect.anything()));
   await screen.findByDisplayValue('Máy GPU');
   fireEvent.click(screen.getByRole('tab', { name: 'Mô hình' }));
-  await screen.findByText('0.85');
+  await screen.findByText('0,85');
   expect(get.mock.calls.some(([path]) => path === '/api/configuration/vlm/')).toBe(true);
   expect(get.mock.calls.some(([path]) => path === '/api/gpu-worker/config/')).toBe(true);
 });

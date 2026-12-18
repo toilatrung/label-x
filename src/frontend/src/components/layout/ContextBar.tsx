@@ -2,16 +2,17 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { useAuth } from '@/lib/auth/auth-context';
-import { ROLE_LABELS } from '@/lib/auth/roles';
+import { useRoleLabel } from '@/lib/auth/useRoleLabel';
+import { useT, type MessageKey } from '@/lib/i18n';
 
 export type RunState = 'checked' | 'partial' | 'running' | 'failed';
 
 // Chấm trạng thái Quality Control Run theo ContextBarStates.dc.html; tên trạng thái nằm ở tooltip và aria-label.
-const RUN_STATES: Record<RunState, { label: string; tone: string }> = {
-  checked: { label: 'Checked', tone: 'lx-dot--success' },
-  partial: { label: 'Partial', tone: 'lx-dot--warning' },
-  running: { label: 'Running', tone: 'lx-dot--info' },
-  failed: { label: 'Failed', tone: 'lx-dot--danger' },
+const RUN_STATES: Record<RunState, { label: MessageKey; tone: string }> = {
+  checked: { label: 'layout.ctx.run.checked', tone: 'lx-dot--success' },
+  partial: { label: 'layout.ctx.run.partial', tone: 'lx-dot--warning' },
+  running: { label: 'layout.ctx.run.running', tone: 'lx-dot--info' },
+  failed: { label: 'layout.ctx.run.failed', tone: 'lx-dot--danger' },
 };
 
 interface ContextBarProps {
@@ -33,19 +34,22 @@ const Chevron = () => <svg viewBox="0 0 12 12" fill="none" stroke="currentColor"
 export function ContextBar({
   datasetName,
   datasetIdOverride,
-  snapshotName = 'Chưa chọn',
+  snapshotName,
   snapshotRevision,
   isReadOnly = false,
   guidelineVersion = '—',
   taxonomyVersion = '—',
-  activeRun = 'Chưa chọn',
+  activeRun,
   runState,
-  scopeName = 'Toàn dataset',
+  scopeName,
 }: ContextBarProps) {
   const { user, session, datasetId, setDatasetId } = useAuth();
-  const roleLabel = user?.role ? ROLE_LABELS[user.role] : 'Chưa có quyền trong phạm vi này';
+  const t = useT();
+  const roleLabel = useRoleLabel()(user?.role);
+  const snapshotLabel = snapshotName ?? t('common.notSelected');
+  const runLabel = activeRun ?? t('common.notSelected');
   const effectiveDatasetId = datasetIdOverride === undefined ? datasetId : datasetIdOverride;
-  const datasetLabel = datasetName ?? (effectiveDatasetId === null ? 'Chưa chọn'
+  const datasetLabel = datasetName ?? (effectiveDatasetId === null ? t('common.notSelected')
     : `Dataset #${effectiveDatasetId}`);
   // Dataset chọn được trong phạm vi quyền của phiên; vai trò toàn hệ thống chọn dataset ở màn hình làm việc.
   const options = [...new Set(session?.roles.flatMap((assignment) => (assignment.dataset_id === null ? [] : [assignment.dataset_id])) ?? [])];
@@ -74,14 +78,14 @@ export function ContextBar({
   }, [open]);
 
   const datasetContent = <>
-    <span className="lx-chip__k">Dataset</span>
+    <span className="lx-chip__k">{t('layout.ctx.dataset')}</span>
     <span className="lx-chip__v">{datasetLabel}</span>
-    {isReadOnly && <span className="lx-tag lx-tag--ro">read-only</span>}
+    {isReadOnly && <span className="lx-tag lx-tag--ro">{t('layout.ctx.readOnly')}</span>}
   </>;
   const run = runState ? RUN_STATES[runState] : null;
 
   return (
-    <div className="lx-ctxbar" aria-label="Ngữ cảnh làm việc">
+    <div className="lx-ctxbar" aria-label={t('layout.ctx.aria')}>
       <div className="lx-row lx-context-items">
         {options.length > 1 && datasetIdOverride === undefined ? (
           <div className="lx-ctx" ref={root}>
@@ -90,7 +94,7 @@ export function ContextBar({
               {datasetContent}<Chevron />
             </button>
             {open && <div className="lx-menu" role="menu" onKeyDown={menuKey}>
-              <div className="lx-menu__head">Dataset và Version</div>
+              <div className="lx-menu__head">{t('layout.ctx.datasetMenu')}</div>
               {options.map((id) => <button key={id} type="button" role="menuitem" className={`lx-menu__item${id === datasetId ? ' is-active' : ''}`}
                 onClick={() => { setDatasetId(id); setOpen(false); }}>
                 <span className="lx-menu__t">Dataset #{id}</span>
@@ -100,35 +104,35 @@ export function ContextBar({
         ) : <div className="lx-chip lx-chip--static">{datasetContent}</div>}
 
         <div className="lx-chip lx-chip--static">
-          <span className="lx-chip__k">Quality Control Run</span>
-          <span className="lx-chip__v lx-mono">{activeRun}</span>
-          {run && <span className={`lx-dot ${run.tone}`} role="img" aria-label={`Trạng thái run: ${run.label}`} title={`Trạng thái: ${run.label}`} />}
+          <span className="lx-chip__k">{t('layout.ctx.run')}</span>
+          <span className="lx-chip__v lx-mono">{runLabel}</span>
+          {run && <span className={`lx-dot ${run.tone}`} role="img" aria-label={t('layout.ctx.runStatusAria', { label: t(run.label) })} title={t('layout.ctx.runStatusTip', { label: t(run.label) })} />}
         </div>
 
-        <div className="lx-chip lx-chip--static" title="Snapshot bất biến">
-          <span className="lx-chip__k">Snapshot</span>
-          <span className="lx-chip__v lx-mono">{snapshotName}</span>
+        <div className="lx-chip lx-chip--static" title={t('layout.ctx.snapshotTip')}>
+          <span className="lx-chip__k">{t('layout.ctx.snapshot')}</span>
+          <span className="lx-chip__v lx-mono">{snapshotLabel}</span>
           {snapshotRevision && <span className="lx-chip__rev lx-mono">{snapshotRevision}</span>}
-          {snapshotName !== 'Chưa chọn' && <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" role="img" aria-label="Đã khoá"><rect x="3.5" y="7" width="9" height="6.5" rx="1.5" /><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" /></svg>}
+          {snapshotName !== undefined && <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" role="img" aria-label={t('layout.ctx.locked')}><rect x="3.5" y="7" width="9" height="6.5" rx="1.5" /><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" /></svg>}
         </div>
 
         {effectiveDatasetId !== null && <div className="lx-chip lx-chip--static">
-          <span className="lx-chip__k">Phạm vi</span>
-          <span className="lx-chip__v">{scopeName}</span>
+          <span className="lx-chip__k">{t('layout.ctx.scope')}</span>
+          <span className="lx-chip__v">{scopeName ?? t('layout.ctx.wholeDataset')}</span>
         </div>}
 
         <div className="lx-chip lx-chip--static">
-          <span className="lx-chip__k">Guideline</span>
+          <span className="lx-chip__k">{t('layout.ctx.guideline')}</span>
           <span className="lx-chip__v">{guidelineVersion}</span>
         </div>
 
         <div className="lx-chip lx-chip--static">
-          <span className="lx-chip__k">Taxonomy</span>
+          <span className="lx-chip__k">{t('layout.ctx.taxonomy')}</span>
           <span className="lx-chip__v">{taxonomyVersion}</span>
         </div>
 
         <div className="lx-chip lx-chip--static lx-chip--role">
-          <span className="lx-chip__k">Vai trò</span>
+          <span className="lx-chip__k">{t('layout.ctx.role')}</span>
           <span className="lx-chip__v lx-chip__v--primary">{roleLabel}</span>
         </div>
       </div>

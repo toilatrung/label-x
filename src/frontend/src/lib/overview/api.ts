@@ -11,6 +11,7 @@ import { getLedger, getRun, type LedgerEntry, type Run } from '@/lib/execution/a
 import { getGate, type GateCondition, type GateConditionName, type GateResult } from '@/lib/reports/api';
 import { getQueueSummary, type QueueSummary } from '@/lib/review/api';
 import { getEscalations } from '@/lib/escalations/api';
+import { translate, type MessageKey } from '@/lib/i18n';
 
 export type { CvatTask, GateResult, LedgerEntry, QueueSummary, Run };
 export type ReworkCounts = components['schemas']['PaginatedReworkList']['counts'];
@@ -47,7 +48,7 @@ async function collectPages<T>(load: (cursor: string | null) => Promise<{ next?:
     rows.push(...data.results);
     const next = cursorOf(data.next);
     if (!next) return rows;
-    if (seen.has(next)) throw new Error('Phát hiện vòng lặp phân trang từ server.');
+    if (seen.has(next)) throw new Error(translate('overview.page.paginationLoopShort'));
     seen.add(next);
     cursor = next;
   }
@@ -300,10 +301,10 @@ export function runStatusTone(status: Run['status']): Tone {
   return ({ completed: 'success', partial: 'warning', running: 'info', queued: 'info', failed: 'danger', cancelled: '' } as const)[status] ?? '';
 }
 
-export function gateBadge(status: GateResult['status'] | undefined): { label: string; tone: Tone } {
-  if (status === 'passed') return { label: 'Đạt', tone: 'success' };
-  if (status === 'failed') return { label: 'Blocked', tone: 'danger' };
-  return { label: 'Not checked', tone: '' };
+export function gateBadge(status: GateResult['status'] | undefined): { labelKey: MessageKey; tone: Tone } {
+  if (status === 'passed') return { labelKey: 'overview.gate.passed', tone: 'success' };
+  if (status === 'failed') return { labelKey: 'overview.gate.blocked', tone: 'danger' };
+  return { labelKey: 'overview.gate.notChecked', tone: '' };
 }
 
 export function taskFrameCount(task: CvatTask): number {
@@ -317,11 +318,11 @@ export function reviewedCount(summary: QueueSummary): number {
 }
 
 /** IssueFamily (contract): E1 thiếu box, E2 sai lớp, E3 trùng box, structural cảnh báo cấu trúc. */
-export const FAMILY_LABELS: Record<string, string> = {
-  E1: 'Thiếu object',
-  E2: 'Sai nhãn',
-  E3: 'Trùng / chồng lấn',
-  structural: 'Cảnh báo cấu trúc',
+export const FAMILY_LABEL_KEYS: Record<string, MessageKey> = {
+  E1: 'overview.family.E1',
+  E2: 'overview.family.E2',
+  E3: 'overview.family.E3',
+  structural: 'overview.family.structural',
 };
 
 /** Trạng thái issue từ khi được xác nhận trở đi (state-machines §3): đếm "Lỗi đã xác nhận". */

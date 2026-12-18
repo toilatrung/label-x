@@ -33,7 +33,7 @@ describe('EngineThresholdsTable component (T-029)', () => {
     // Engines
     expect(screen.getByText('Schema / Taxonomy')).toBeDefined();
     expect(screen.getByText('Geometry')).toBeDefined();
-    expect(screen.getByText('Duplicate / Overlap')).toBeDefined();
+    expect(screen.getByText('Trùng lặp / Chồng lấn')).toBeDefined();
     expect(screen.getByText('Mô hình độc lập (Detector)')).toBeDefined();
     expect(screen.getByText('Mô hình thị giác – ngôn ngữ (VLM)')).toBeDefined();
     expect(screen.getByText('Metric')).toBeDefined();
@@ -41,7 +41,7 @@ describe('EngineThresholdsTable component (T-029)', () => {
     // Thresholds
     expect(screen.getByText(/Taxonomy v4 · Thuộc tính bắt buộc theo lớp/)).toBeDefined();
     expect(screen.getByText(/Dung sai biên 3 px · Diện tích tối thiểu 30 px²/)).toBeDefined();
-    expect(screen.getByText(/Intersection over Union ≥ 0.9/)).toBeDefined();
+    expect(screen.getByText(/Giao trên hợp \(IoU\) ≥ 0.9/)).toBeDefined();
     expect(screen.getByText(/Detector v2.4 · Ngưỡng tin cậy ≥ 0.75/)).toBeDefined();
     expect(screen.getByText(/Tối đa 200 candidate mỗi lần chạy/)).toBeDefined();
 

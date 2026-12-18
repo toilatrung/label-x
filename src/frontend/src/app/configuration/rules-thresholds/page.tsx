@@ -8,6 +8,7 @@ import { RulesPolicyCard } from "@/components/configuration/RulesPolicyCard";
 import { EngineThresholdsTable } from "@/components/execution/EngineThresholdsTable";
 import { apiClient, ApiRequestError } from "@/lib/api/client";
 import { errorMessage } from "@/lib/api/errors";
+import { useI18n } from "@/lib/i18n";
 import { useAuth } from "@/lib/auth/auth-context";
 import { canAccessConfiguration, canAccessGuidelines } from "@/lib/auth/roles";
 import type { components } from "@/lib/api/contract";
@@ -44,6 +45,7 @@ async function fetchPublishedConfig(): Promise<ConfigVersion | null> {
 }
 
 function RulesThresholds() {
+  const { t, formatNumber } = useI18n();
   const { hasPermission } = useAuth();
   const canViewConfig = hasPermission(canAccessConfiguration);
 
@@ -75,15 +77,15 @@ function RulesThresholds() {
     <div className="lx-page">
       <div className="lx-head">
         <div className="lx-head__text">
-          <h1 className="lx-h1">Rules và Thresholds</h1>
+          <h1 className="lx-h1">{t("configuration.rules.title")}</h1>
           <p className="lx-lead">
-            Quy tắc kiểm tra tự động, ngưỡng và chính sách lấy mẫu áp dụng cho các lần chạy phân tích mới. Thay đổi được lưu thành phiên bản cấu hình mới, không ảnh hưởng snapshot đã khoá.
+            {t("configuration.rules.lead")}
           </p>
         </div>
         <div className="lx-actions">
-          <span className="lx-hint">Cấu hình hiện tại v7</span>
+          <span className="lx-hint">{t("configuration.rules.currentConfig")}</span>
           {/* TODO(backend): POST /api/config-versions/ (lưu thành phiên bản mới); nút chặn, không gọi API giả */}
-          <button type="button" className="lx-btn lx-btn--primary" disabled={!canViewConfig} onClick={() => setBlockedAction("Lưu thành v8")}>Lưu thành v8</button>
+          <button type="button" className="lx-btn lx-btn--primary" disabled={!canViewConfig} onClick={() => setBlockedAction(t("configuration.rules.saveAs"))}>{t("configuration.rules.saveAs")}</button>
         </div>
       </div>
 
@@ -92,7 +94,7 @@ function RulesThresholds() {
 
       {mappingFailure && (
         <div className="lx-callout" role="alert">
-          <strong>Không tải được mapping</strong>
+          <strong>{t("configuration.rules.mappingFailed")}</strong>
           <div>{mappingFailure}</div>
         </div>
       )}
@@ -106,33 +108,33 @@ function RulesThresholds() {
       />
 
       {/* 2. Mapping guideline tĩnh nạp theo CR-107 */}
-      <section className="lx-card" aria-label="Mapping rule guideline">
+      <section className="lx-card" aria-label={t("configuration.rules.mappingAria")}>
         <header className="lx-card__head">
-          <span className="lx-cell__main">Mapping guideline</span>
-          <span className="lx-subtle">Chỉ đọc</span>
+          <span className="lx-cell__main">{t("configuration.rules.mapping")}</span>
+          <span className="lx-subtle">{t("configuration.rules.readOnly")}</span>
         </header>
         <div className="lx-scroll">
           <table className="lx-table">
             <thead>
               <tr>
-                <th>Nhóm lỗi</th>
-                <th>Lớp</th>
-                <th>Lớp cặp</th>
+                <th>{t("configuration.rules.col.errorGroup")}</th>
+                <th>{t("configuration.rules.col.class")}</th>
+                <th>{t("configuration.rules.col.pairedClass")}</th>
                 <th>Rule ID</th>
-                <th>Version</th>
+                <th>{t('common.term.version')}</th>
               </tr>
             </thead>
             <tbody>
               {mappingQuery.isLoading ? (
                 <tr>
                   <td colSpan={5} className="c lx-subtle">
-                    Đang tải…
+                    {t("configuration.loading")}
                   </td>
                 </tr>
               ) : mappingFailure ? null : mappings.length === 0 ? (
                 <tr>
                   <td colSpan={5} className="c lx-subtle">
-                    Chưa có mapping guideline.
+                    {t("configuration.rules.noMapping")}
                   </td>
                 </tr>
               ) : (
@@ -140,9 +142,9 @@ function RulesThresholds() {
                   <tr
                     key={`${mapping.guideline_version}-${mapping.error_group}-${mapping.class_name}-${mapping.paired_class}-${mapping.rule_id}-${index}`}
                   >
-                    <td>{mapping.error_group || "Tất cả"}</td>
-                    <td>{mapping.class_name || "Tất cả"}</td>
-                    <td>{mapping.paired_class || "Tất cả"}</td>
+                    <td>{mapping.error_group || t("configuration.rules.all")}</td>
+                    <td>{mapping.class_name || t("configuration.rules.all")}</td>
+                    <td>{mapping.paired_class || t("configuration.rules.all")}</td>
                     <td>
                       <span className="lx-mono">{mapping.rule_id}</span>
                     </td>
@@ -157,16 +159,16 @@ function RulesThresholds() {
         </div>
         <footer className="lx-card__foot">
           <span>
-            Trang {(pageIndex + 1).toLocaleString("en-US")} · {mappings.length.toLocaleString("en-US")} mapping trên trang hiện tại.
+            {t("configuration.rules.pageInfo", { page: formatNumber(pageIndex + 1), count: formatNumber(mappings.length) })}
           </span>
-          <nav className="lx-pager" aria-label="Phân trang mapping">
+          <nav className="lx-pager" aria-label={t("configuration.rules.pager")}>
             <button
               type="button"
               className="lx-btn lx-btn--subtle"
               disabled={pageIndex === 0 || mappingQuery.isFetching}
               onClick={() => setCursors(cursors.slice(0, -1))}
             >
-              Trang trước
+              {t("configuration.rules.prev")}
             </button>
             <button
               type="button"
@@ -174,7 +176,7 @@ function RulesThresholds() {
               disabled={!nextCursor || mappingQuery.isFetching || mappingQuery.isError}
               onClick={() => nextCursor && setCursors([...cursors, nextCursor])}
             >
-              Trang sau
+              {t("configuration.rules.next")}
             </button>
           </nav>
         </footer>
@@ -185,10 +187,11 @@ function RulesThresholds() {
 }
 
 export default function RulesThresholdsPage() {
+  const { t } = useI18n();
   return (
     <AuthGuard
       permissionCheck={canAccessGuidelines}
-      requiredPermissionName="Reviewer / Quality Assurance Lead / Quality Control Admin / Super Admin"
+      requiredPermissionName={t("configuration.permission.guidelines")}
     >
       <AppShell activeKey="configuration">
         <RulesThresholds />

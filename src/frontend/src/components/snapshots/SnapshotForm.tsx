@@ -10,9 +10,10 @@ import { cursorFrom } from '@/lib/execution/api';
 import { ApiRequestError } from '@/lib/api/client';
 import { errorMessage } from '@/lib/api/errors';
 import { postSnapshot, type CvatTask, type SnapshotCreate } from '@/lib/snapshots/api';
+import { useI18n, type MessageKey } from '@/lib/i18n';
 
 /** Giai đoạn Job đọc trực tiếp từ CVAT (GET /api/datasets/{id}/tasks/). */
-const STAGE_LABELS: Record<string, string> = { annotation: 'Gán nhãn', validation: 'Kiểm tra', acceptance: 'Nghiệm thu' };
+const STAGE_LABELS: Record<string, MessageKey> = { annotation: 'analysis.form.stage.annotation', validation: 'analysis.form.stage.validation', acceptance: 'analysis.form.stage.acceptance' };
 
 export function SnapshotForm({ datasetId, tasks, canCreate, onRequestLockChange, initialJobId }: {
   datasetId: number; tasks: CvatTask[]; canCreate: boolean;
@@ -20,6 +21,7 @@ export function SnapshotForm({ datasetId, tasks, canCreate, onRequestLockChange,
   onRequestLockChange?: (locked: boolean) => void;
 }) {
   const router = useRouter();
+  const { t, formatNumber } = useI18n();
   const { session } = useAuth();
   const guideline = useQuery({ queryKey: ['dataset-guideline', session?.user.id, datasetId],
     queryFn: ({ signal }) => getDatasetGuideline(datasetId, signal), retry: false });
@@ -56,7 +58,7 @@ export function SnapshotForm({ datasetId, tasks, canCreate, onRequestLockChange,
   const selectedTaskCount = new Set(selectedJobs.map(({ task }) => task.cvat_task_id)).size;
   const knownFrames = (jobs: CvatTask['jobs']) => jobs.some(job => job.frame_count !== undefined)
     ? jobs.reduce((sum, job) => sum + (job.frame_count ?? 0), 0) : null;
-  const frameText = (value: number | null) => value === null ? '—' : value.toLocaleString('en-US');
+  const frameText = (value: number | null) => value === null ? '—' : formatNumber(value);
   const selectedFrames = knownFrames(selectedJobs.map(({ job }) => job));
   const reset = () => { setAll(true); setTaskIds(new Set()); setJobIds(new Set()); setNote(''); setGuidelineOverride(''); setFailure(null); };
 
@@ -67,7 +69,7 @@ export function SnapshotForm({ datasetId, tasks, canCreate, onRequestLockChange,
       if (!(event.target instanceof Element)) return;
       const link = event.target.closest('a[href]');
       if (!link) return;
-      if (!window.confirm('Yêu cầu tạo Snapshot có thể vẫn đang chạy. Rời màn này?')) {
+      if (!window.confirm(t('analysis.form.confirmLeave'))) {
         event.preventDefault(); event.stopPropagation(); return;
       }
       onRequestLockChange?.(false);
@@ -75,7 +77,7 @@ export function SnapshotForm({ datasetId, tasks, canCreate, onRequestLockChange,
     window.addEventListener('beforeunload', warn);
     document.addEventListener('click', navigate, true);
     return () => { window.removeEventListener('beforeunload', warn); document.removeEventListener('click', navigate, true); };
-  }, [pending, onRequestLockChange]);
+  }, [pending, onRequestLockChange, t]);
 
   async function send(request: { body: SnapshotCreate; key: string }) {
     if (busyRef.current) return;
@@ -120,66 +122,66 @@ export function SnapshotForm({ datasetId, tasks, canCreate, onRequestLockChange,
       ...(note.trim() ? { note: note.trim() } : {}) };
     void send({ body, key: crypto.randomUUID() });
   }}>
-    <section className="lx-card lx-card__body" aria-label="Guideline áp dụng cho Snapshot">
-      {guideline.isPending && <p role="status">Đang tải Guideline của Dataset…</p>}
+    <section className="lx-card lx-card__body" aria-label={t('analysis.form.guidelineAria')}>
+      {guideline.isPending && <p role="status">{t('analysis.form.guidelineLoading')}</p>}
       {guideline.isError && <p role="alert">{errorMessage(guideline.error)}</p>}
-      {versions.isError && <p role="alert">Không tải được danh sách Guideline. {errorMessage(versions.error)}</p>}
-      {guideline.data?.taxonomy_ready && <p>Guideline mặc định của Dataset: <strong>{guideline.data.guideline_version}</strong> · Taxonomy: {guideline.data.taxonomy_version}. Phiên bản này được lưu cùng Snapshot.</p>}
+      {versions.isError && <p role="alert">{t('analysis.form.guidelinesFailed')} {errorMessage(versions.error)}</p>}
+      {guideline.data?.taxonomy_ready && <p>{t('analysis.form.defaultGuideline')} <strong>{guideline.data.guideline_version}</strong> · Taxonomy: {guideline.data.taxonomy_version}. {t('analysis.form.savedWithSnapshot')}</p>}
       <div className="lx-field">
-        <label className="lx-label" htmlFor="snapshot-guideline">Guideline cho Snapshot này</label>
+        <label className="lx-label" htmlFor="snapshot-guideline">{t('analysis.form.guidelineFor')}</label>
         <select id="snapshot-guideline" className="lx-select" value={guidelineOverride} disabled={!canCreate || busy || !!pending}
           onChange={event => setGuidelineOverride(event.target.value)}>
-          <option value="">{guideline.data?.taxonomy_ready ? `Dùng mặc định Dataset · ${guideline.data.guideline_version}` : 'Chọn Guideline cho Snapshot'}</option>
+          <option value="">{guideline.data?.taxonomy_ready ? t('analysis.form.useDefault', { version: guideline.data.guideline_version }) : t('analysis.form.chooseGuideline')}</option>
           {available.map(item => <option key={item.version} value={item.version}>{item.version} · {item.taxonomy_version}</option>)}
         </select>
-        <p className="lx-hint">Lựa chọn này chỉ áp dụng cho Snapshot mới, không đổi mặc định của Dataset. Guideline và taxonomy được đóng băng khi Snapshot được tạo.</p>
+        <p className="lx-hint">{t('analysis.form.guidelineHint')}</p>
       </div>
-      {guideline.data && !guideline.data.taxonomy_ready && !guidelineOverride && <p role="alert">Dataset chưa có Guideline với taxonomy. Chọn Guideline cho Snapshot này hoặc <Link className="lx-link" href="/configuration/guidelines">cấu hình mặc định cho Dataset</Link>.</p>}
+      {guideline.data && !guideline.data.taxonomy_ready && !guidelineOverride && <p role="alert">{t('analysis.form.noGuideline')} <Link className="lx-link" href="/configuration/guidelines">{t('analysis.form.configureDefault')}</Link>.</p>}
     </section>
-    {!canCreate && <p className="lx-callout lx-callout--info">Bạn có quyền xem. Chỉ QA Lead hoặc Super Admin được tạo Snapshot.</p>}
+    {!canCreate && <p className="lx-callout lx-callout--info">{t('analysis.form.viewOnly')}</p>}
     <fieldset className="lx-field lx-fieldset" disabled={!canCreate || busy || !!pending}>
-      <legend className="lx-label">Phạm vi kiểm tra</legend>
+      <legend className="lx-label">{t('analysis.form.scope')}</legend>
       <div className="lx-card lx-card--inner"><div className="lx-scroll"><table className="lx-table">
         <thead><tr>
-          <th className="lx-th--check"><input type="checkbox" className="lx-check-accent" aria-label="Chọn tất cả" checked={all}
+          <th className="lx-th--check"><input type="checkbox" className="lx-check-accent" aria-label={t('analysis.form.selectAll')} checked={all}
             disabled={!jobCount} onChange={() => setAll(!all)} /></th>
-          <th>Task / Job</th><th>Người thực hiện · Giai đoạn</th><th className="r">Frame</th></tr></thead>
+          <th>Task / Job</th><th>{t('analysis.form.col.assignee')}</th><th className="r">Frame</th></tr></thead>
         <tbody>{tasks.map(task => <React.Fragment key={task.cvat_task_id}>
-          <tr><td><input type="checkbox" className="lx-check-accent" aria-label={`Chọn Task ${task.cvat_task_id}`} disabled={all || !task.jobs.length}
+          <tr><td><input type="checkbox" className="lx-check-accent" aria-label={t('analysis.form.selectTask', { id: task.cvat_task_id })} disabled={all || !task.jobs.length}
             checked={all || taskIds.has(task.cvat_task_id)} onChange={() => toggleTask(task)} /></td>
             <td className="lx-cell__main">Task {task.cvat_task_id} · {task.name}</td>
             <td className="lx-muted">{task.jobs.length ? <button type="button" className="lx-btn lx-btn--ghost lx-btn--sm" aria-expanded={expanded.has(task.cvat_task_id)}
               onClick={() => setExpanded(current => { const next = new Set(current); if (!next.delete(task.cvat_task_id)) next.add(task.cvat_task_id); return next; })}>
               {expanded.has(task.cvat_task_id) ? '▾' : '▸'} {task.jobs.length} Job</button> : '0 Job'}</td>
             <td className="r">{frameText(knownFrames(task.jobs))}</td></tr>
-          {expanded.has(task.cvat_task_id) && task.jobs.map(job => <tr key={job.cvat_job_id}><td><input type="checkbox" className="lx-check-accent" aria-label={`Chọn Job ${job.cvat_job_id}`}
+          {expanded.has(task.cvat_task_id) && task.jobs.map(job => <tr key={job.cvat_job_id}><td><input type="checkbox" className="lx-check-accent" aria-label={t('analysis.form.selectJob', { id: job.cvat_job_id })}
             disabled={all || taskIds.has(task.cvat_task_id)}
             checked={isSelected(task, job)}
             onChange={() => toggleJob(job.cvat_job_id)} /></td>
-            <td>Job {job.cvat_job_id}</td><td className="lx-muted">{job.assignee_cvat_user_id ?? 'Chưa gán'} · {job.stage ? STAGE_LABELS[job.stage] : '—'}</td><td className="r">{frameText(job.frame_count ?? null)}</td></tr>)}
+            <td>Job {job.cvat_job_id}</td><td className="lx-muted">{job.assignee_cvat_user_id ?? t('analysis.detail.unassigned')} · {job.stage ? (STAGE_LABELS[job.stage] ? t(STAGE_LABELS[job.stage]) : job.stage) : '—'}</td><td className="r">{frameText(job.frame_count ?? null)}</td></tr>)}
         </React.Fragment>)}</tbody></table></div></div>
-      <p className="lx-hint">Chọn cả Task, hoặc mở số Job của Task để chọn từng Job. {all ? `Toàn Dataset · ${tasks.length} task · ${jobCount} job · ${frameText(knownFrames(tasks.flatMap(task => task.jobs)))} frame.`
-        : `Hiện chọn ${selectedTaskCount} task · ${selectedCount} job · ${frameText(selectedFrames)} frame.`}</p>
-      {!jobCount && <p>Dataset chưa có Job để tạo Snapshot.</p>}
+      <p className="lx-hint">{t('analysis.form.scopeHint')} {all ? t('analysis.form.wholeDataset', { tasks: tasks.length, jobs: jobCount, frames: frameText(knownFrames(tasks.flatMap(task => task.jobs))) })
+        : t('analysis.form.selectedNow', { tasks: selectedTaskCount, jobs: selectedCount, frames: frameText(selectedFrames) })}</p>
+      {!jobCount && <p>{t('analysis.form.noJobs')}</p>}
     </fieldset>
-    <div className="lx-field"><label className="lx-label" htmlFor="snapshot-note">Ghi chú</label>
-      <textarea id="snapshot-note" className="lx-textarea" maxLength={1000} value={note} placeholder="Ví dụ: Snapshot sau đợt sửa lỗi hình học tuần 40"
+    <div className="lx-field"><label className="lx-label" htmlFor="snapshot-note">{t('analysis.form.note')}</label>
+      <textarea id="snapshot-note" className="lx-textarea" maxLength={1000} value={note} placeholder={t('analysis.form.notePlaceholder')}
         disabled={!canCreate || !!pending} onChange={event => setNote(event.target.value)} /></div>
     {failure && <div className="lx-callout" role="alert">{failure}</div>}
     {pending && failure && <div className="lx-callout lx-callout--warning">
-      Chưa rõ máy chủ đã nhận yêu cầu hay chưa. Gửi lại giữ nguyên nội dung và Idempotency-Key.
+      {t('analysis.form.uncertain')}
     </div>}
     <div className="lx-actions lx-actions--end">{pending && failure ? <>
-      <button className="lx-btn lx-btn--primary" type="button" onClick={() => void send(pending)}>Gửi lại cùng yêu cầu</button>
+      <button className="lx-btn lx-btn--primary" type="button" onClick={() => void send(pending)}>{t('analysis.form.resend')}</button>
       <button className="lx-btn" type="button" onClick={() => {
-        if (window.confirm('Yêu cầu có thể vẫn đang chạy. Bỏ theo dõi yêu cầu này?')) {
+        if (window.confirm(t('analysis.form.confirmUntrack'))) {
           setPending(null); setFailure(null); onRequestLockChange?.(false);
         }
-      }}>Bỏ theo dõi</button>
+      }}>{t('analysis.form.untrack')}</button>
     </> : <>
-      <button className="lx-btn" type="button" disabled={busy || !!pending} onClick={reset}>Huỷ</button>
+      <button className="lx-btn" type="button" disabled={busy || !!pending} onClick={reset}>{t('analysis.form.cancel')}</button>
       <button className="lx-btn lx-btn--primary" type="submit" disabled={!canSubmit}>
-        {busy ? 'Đang tạo…' : 'Tạo snapshot và cấu hình →'}</button>
+        {busy ? t('analysis.form.creating') : t('analysis.form.submit')}</button>
     </>}</div>
   </form>;
 }

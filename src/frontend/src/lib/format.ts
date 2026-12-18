@@ -1,16 +1,15 @@
-/** Định dạng hiển thị dùng chung theo thiết kế (số có dấu phân cách hàng nghìn, thời gian, mã, revision). */
+/** Định dạng hiển thị dùng chung (số, thời gian, mã, revision) theo ngôn ngữ đang chọn. */
+import { currentLocale, translateFor, type Locale } from '@/lib/i18n';
+import { formatDateTimeFor, formatNumberFor } from '@/lib/i18n/formatters';
 
-export function formatCount(value: number | null | undefined): string {
-  return value === null || value === undefined ? '—' : value.toLocaleString('en-US');
+/** Số có dấu phân cách hàng nghìn theo locale; giá trị rỗng là `—`. */
+export function formatCount(value: number | null | undefined, locale: Locale = currentLocale()): string {
+  return formatNumberFor(locale, value);
 }
 
-/** ISO 8601 → `YYYY-MM-DD HH:mm` theo giờ máy người xem; giá trị rỗng là `—`, không phải ngày thì giữ nguyên. */
-export function formatDateTime(value: string | null | undefined): string {
-  if (!value) return '—';
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return value;
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+/** ISO 8601 → ngày giờ theo locale và giờ máy người xem; giá trị rỗng là `—`, không phải ngày thì giữ nguyên. */
+export function formatDateTime(value: string | null | undefined, locale: Locale = currentLocale()): string {
+  return formatDateTimeFor(locale, value);
 }
 
 /** Revision hiển thị 6 ký tự đầu (bỏ tiền tố thuật toán như `sha256:`); bản đầy đủ đặt ở `title`. */
@@ -24,11 +23,11 @@ export function snapshotCode(id: number): string {
   return `SNP-${String(id).padStart(3, '0')}`;
 }
 
-/** "vừa xong", "5 phút trước", "2 giờ trước"; quá 1 ngày thì ghi ngày giờ. */
-export function formatRelativeTime(at: number, now: number): string {
+/** "just now", "5 minutes ago", "2 hours ago"; quá 1 ngày thì ghi ngày giờ. */
+export function formatRelativeTime(at: number, now: number, locale: Locale = currentLocale()): string {
   const minutes = Math.floor(Math.max(0, now - at) / 60_000);
-  if (minutes < 1) return 'vừa xong';
-  if (minutes < 60) return `${minutes} phút trước`;
-  if (minutes < 24 * 60) return `${Math.floor(minutes / 60)} giờ trước`;
-  return formatDateTime(new Date(at).toISOString());
+  if (minutes < 1) return translateFor(locale, 'common.time.justNow');
+  if (minutes < 60) return translateFor(locale, 'common.time.minutesAgo', { n: minutes });
+  if (minutes < 24 * 60) return translateFor(locale, 'common.time.hoursAgo', { n: Math.floor(minutes / 60) });
+  return formatDateTime(new Date(at).toISOString(), locale);
 }

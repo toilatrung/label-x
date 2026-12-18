@@ -3,6 +3,7 @@
 import React, { useState, useRef, useCallback, useEffect } from 'react';
 import type { components } from '@/lib/api/contract';
 import { reviewBBox, type WorkspacePrediction } from '@/lib/review/workspace-api';
+import { useT } from '@/lib/i18n';
 
 type FrameSummary = components['schemas']['FrameSummary'];
 type Issue = components['schemas']['Issue'];
@@ -113,6 +114,7 @@ export function ReviewCanvas({
   onZoomChange,
   onPanChange,
 }: ReviewCanvasProps) {
+  const t = useT();
   const viewportRef = useRef<HTMLDivElement | null>(null);
   const svgRef = useRef<SVGSVGElement | null>(null);
   const [isPanning, setIsPanning] = useState(false);
@@ -298,7 +300,7 @@ export function ReviewCanvas({
         viewBox={`0 0 ${imgWidth} ${imgHeight}`}
         preserveAspectRatio="xMidYMid meet"
         role="img"
-        aria-label="Khung hình annotation và prediction"
+        aria-label={t('review.canvas.ariaLabel')}
         style={{
           width: '100%',
           height: '100%',
@@ -343,7 +345,7 @@ export function ReviewCanvas({
                 fontSize="14"
                 fontWeight="600"
               >
-                Lỗi tải ảnh khung hình từ máy chủ
+                {t('review.canvas.imageLoadError')}
               </text>
               <text
                 x={imgWidth / 2}
@@ -353,7 +355,7 @@ export function ReviewCanvas({
                 fontFamily="Inter, sans-serif"
                 fontSize="12"
               >
-                Nhấp nút bên dưới để thử tải lại ảnh
+                {t('review.canvas.imageRetryHint')}
               </text>
             </g>
           ) : (
@@ -367,7 +369,7 @@ export function ReviewCanvas({
                 fontFamily="Inter, sans-serif"
                 fontSize="14"
               >
-                Nguồn ảnh hiện không khả dụng
+                {t('review.canvas.imageUnavailable')}
               </text>
             </g>
           )}
@@ -381,7 +383,7 @@ export function ReviewCanvas({
                 const color = ann.color && /^#[0-9a-f]{6}$/i.test(ann.color) ? ann.color : '#c7ccd4';
                 const width = bbox.x2 - bbox.x1;
                 const height = bbox.y2 - bbox.y1;
-                const label = ann.label || `Nhãn #${ann.label_id ?? '?'}`;
+                const label = ann.label || t('review.canvas.labelFallback', { id: ann.label_id ?? '?' });
                 const selected = activeIssue?.anchor.objects.some(object =>
                   [ann.source?.kind, ann.source?.kind === 'track' ? 'cvat_track' : 'cvat_shape'].includes(String(object.namespace))
                   && object.id === String(ann.source?.id));
@@ -418,7 +420,7 @@ export function ReviewCanvas({
                 const opacity = reviewMode === 'frame' || isSelected ? 1 : 0.3;
                 const bbox = issue.anchor?.bbox;
                 const obj = issue.anchor?.objects?.[0];
-                const objLabel = obj ? `${obj.id}` : `Issue #${issue.id}`;
+                const objLabel = obj ? `${obj.id}` : t('review.canvas.issueFallback', { id: issue.id });
 
                 if (!bbox) return null;
 
@@ -464,7 +466,7 @@ export function ReviewCanvas({
                         y={Math.max(14, bbox.y1 - 7)}
                         fill="#1f2329"
                       >
-                        {isSelected ? `${objLabel} · anchor` : objLabel}
+                        {isSelected ? `${objLabel} · ${t('review.canvas.anchorSuffix')}` : objLabel}
                       </text>
                     </g>
                   </g>
@@ -478,7 +480,10 @@ export function ReviewCanvas({
             <g id="model-predictions-layer">
               {predictions.map(prediction => {
                 const bbox = prediction.bbox;
-                const isSecondModel = /^(Qwen|Gemini) · mô hình 2$/.test(prediction.source);
+                // Second-model predictions are tagged '<Qwen|Gemini> · <suffix>' by workspacePredictions; the suffix is shown translated.
+                const secondModelName = /^(Qwen|Gemini) · .+$/.exec(prediction.source)?.[1];
+                const isSecondModel = secondModelName !== undefined;
+                const sourceLabel = isSecondModel ? `${secondModelName} · ${t('review.canvas.secondModel')}` : prediction.source;
                 const color = isSecondModel ? '#c4a5ff' : '#5fd0c7';
                 const matchesEvidence = prediction.issueId === null && activeIssue?.evidence?.some(evidence => {
                   const box = reviewBBox(evidence.prediction_bbox);
@@ -493,7 +498,7 @@ export function ReviewCanvas({
                     fill="none" stroke={color} strokeWidth="3" strokeDasharray={isSecondModel ? '4 4' : '10 6'} />
                   {emphasize && <text x={bbox.x1 + 4} y={Math.min(imgHeight - 4, bbox.y2 + (isSecondModel ? 32 : 16))}
                     fill={color} fontSize="13" fontWeight="600">
-                    {prediction.source}: {prediction.label}{prediction.confidence !== undefined ? ` · ${prediction.confidence.toFixed(2)}` : ''}
+                    {sourceLabel}: {prediction.label}{prediction.confidence !== undefined ? ` · ${prediction.confidence.toFixed(2)}` : ''}
                   </text>}
                 </g>;
               })}
@@ -515,7 +520,7 @@ export function ReviewCanvas({
                     ev.confidence !== null && ev.confidence !== undefined
                       ? ` · ${ev.confidence.toFixed(2)}`
                       : '';
-                  const predLabel = `đề xuất: ${ev.prediction_class ?? 'object'}${confStr}`;
+                  const predLabel = `${t('review.canvas.suggested', { label: ev.prediction_class ?? 'object' })}${confStr}`;
 
                   return (
                     <g key={`pred-${issue.id}-${idx}`} opacity={opacity}>
@@ -579,7 +584,7 @@ export function ReviewCanvas({
               setRetryNonce((n) => n + 1);
             }}
           >
-            Thử tải lại ảnh
+            {t('review.canvas.retryImage')}
           </button>
         </div>
       )}
@@ -597,7 +602,7 @@ export function ReviewCanvas({
             zIndex: 10,
           }}
         >
-          Chưa xác định kích thước khung hình (vẽ vùng tạo issue tạm khóa)
+          {t('review.canvas.noDimensions')}
         </div>
       )}
     </div>

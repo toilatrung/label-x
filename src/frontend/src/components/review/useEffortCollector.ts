@@ -23,7 +23,7 @@ export const effortCollectorStatus: EffortCollectorStatus = {
   dependencyIssue: 'https://github.com/toilatrung/label-x/issues/395',
   idlePolicy: 'pending_po_approval',
   reason:
-    'Module T-036 (PR133) đã tích hợp vào baseline. Ngưỡng idle cutoff đang chờ PO phê duyệt cấu hình (TBD-09); idleAfterMs đặt là null.',
+    'Module T-036 (PR133) is integrated into the baseline. The idle cutoff threshold awaits PO approval (TBD-09); idleAfterMs is set to null.',
 };
 
 export interface UseEffortCollectorOptions {

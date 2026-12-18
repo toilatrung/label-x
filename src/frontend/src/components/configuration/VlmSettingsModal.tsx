@@ -3,6 +3,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useAuth } from '@/lib/auth/auth-context';
 import { errorMessage } from '@/lib/api/errors';
+import { useT } from '@/lib/i18n';
 import { getVlmSettings, saveVlmSettings, type VlmSettings } from '@/lib/configuration/vlm-api';
 
 const MODELS: VlmSettings['model'][] = ['qwen3-vl-plus', 'gemini-3.8-flash', 'gemini-2.5-flash', 'gemini-2.5-pro'];
@@ -10,6 +11,7 @@ const GEMINI_BASE_URL = 'https://generativelanguage.googleapis.com/v1beta/openai
 const GATEWAY_BASE_URL = 'https://api.shopaikey.com/v1';
 
 export function VlmSettingsModal({ onClose, onSaved }: { onClose: () => void; onSaved?: (value: VlmSettings) => void }) {
+  const t = useT();
   const dialog = useRef<HTMLDialogElement>(null);
   const { hasPermission } = useAuth();
   const canWrite = hasPermission(role => ['qc_admin', 'super_admin'].includes(role));
@@ -64,7 +66,7 @@ export function VlmSettingsModal({ onClose, onSaved }: { onClose: () => void; on
     if (!settings || busy || !canWrite) return;
     const threshold = Number(confidence);
     if (!confidence.trim() || !Number.isFinite(threshold) || threshold < 0 || threshold > 1) {
-      setError('Ngưỡng tin cậy phải là số từ 0 đến 1.'); return;
+      setError(t('configuration.vlm.thresholdInvalid')); return;
     }
     setBusy(true); setError(null); setSaved(false);
     try {
@@ -84,14 +86,14 @@ export function VlmSettingsModal({ onClose, onSaved }: { onClose: () => void; on
       onClick={event => { if (event.target === dialog.current && !busy) dialog.current?.close(); }}>
       <div className="lx-gap">
         <header className="lx-gap__head">
-          <div><h2 id="vlm-settings-title">Chỉnh mô hình thị giác – ngôn ngữ</h2>
-            <p id="vlm-settings-description">Cấu hình kết nối VLM dùng để kiểm tra nhãn có chọn lọc.</p></div>
-          <button type="button" className="lx-gap__close" aria-label="Đóng hộp thoại" disabled={busy} onClick={() => dialog.current?.close()}>×</button>
+          <div><h2 id="vlm-settings-title">{t('configuration.vlm.title')}</h2>
+            <p id="vlm-settings-description">{t('configuration.vlm.description')}</p></div>
+          <button type="button" className="lx-gap__close" aria-label={t('configuration.closeDialog')} disabled={busy} onClick={() => dialog.current?.close()}>×</button>
         </header>
         <form className="lx-gap__body" onSubmit={submit}>
-          <p className="lx-muted">Phiên bản cấu hình QC mới bật VLM sẽ dùng kết nối đã lưu.</p>
+          <p className="lx-muted">{t('configuration.vlm.note')}</p>
           <div className="lx-gap__fields">
-          {loading && <p role="status">Đang tải cấu hình VLM…</p>}
+          {loading && <p role="status">{t('configuration.vlm.loading')}</p>}
           {settings && !loading && <>
             <div className="lx-field"><label className="lx-label" htmlFor="vlm-model">Model</label>
               <select id="vlm-model" className="lx-input" value={model} disabled={!canWrite || busy}
@@ -102,30 +104,30 @@ export function VlmSettingsModal({ onClose, onSaved }: { onClose: () => void; on
             <div className="lx-field"><label className="lx-label" htmlFor="vlm-base-url">Base URL</label>
               <input id="vlm-base-url" className="lx-input" type="url" list="vlm-endpoints" required value={baseUrl} disabled={!canWrite || busy} onChange={event => { setBaseUrl(event.target.value); setApiKey(''); setSaved(false); }} aria-describedby="vlm-url-help" />
               <datalist id="vlm-endpoints">
-                <option value={GATEWAY_BASE_URL}>Cổng OpenAI-compatible · Qwen hoặc Gemini</option>
+                <option value={GATEWAY_BASE_URL}>{t('configuration.vlm.endpoint.gateway')}</option>
                 <option value={GEMINI_BASE_URL}>Google Gemini API</option>
                 <option value="https://dashscope-intl.aliyuncs.com/compatible-mode/v1">DashScope International · Qwen</option>
                 <option value="https://dashscope.aliyuncs.com/compatible-mode/v1">DashScope China · Qwen</option>
                 <option value="https://dashscope-us.aliyuncs.com/compatible-mode/v1">DashScope US · Qwen</option>
               </datalist>
-              <p id="vlm-url-help" className="lx-muted">Gemini: {GEMINI_BASE_URL}. Qwen: endpoint DashScope /compatible-mode/v1. Cả hai có thể dùng {GATEWAY_BASE_URL} nếu tài khoản hỗ trợ model đã chọn. Crop ảnh sẽ được gửi đến nhà cung cấp đã chọn.</p>
+              <p id="vlm-url-help" className="lx-muted">{t('configuration.vlm.urlHelp', { gemini: GEMINI_BASE_URL, gateway: GATEWAY_BASE_URL })}</p>
             </div>
             <div className="lx-field"><label className="lx-label" htmlFor="vlm-api-key">API key</label>
-              <input id="vlm-api-key" className="lx-input" type="password" autoComplete="new-password" required={keyRequired} value={apiKey} disabled={!canWrite || busy} onChange={event => { setApiKey(event.target.value); setSaved(false); }} aria-describedby="vlm-key-help" placeholder={settings.api_key_configured ? 'Đã lưu API key' : 'Nhập API key'} />
-              <p id="vlm-key-help" className="lx-muted">{keyRequired ? 'Nhập API key cho kết nối này.' : 'Để trống để giữ API key đã lưu.'} API key được mã hóa và không hiển thị lại.</p>
+              <input id="vlm-api-key" className="lx-input" type="password" autoComplete="new-password" required={keyRequired} value={apiKey} disabled={!canWrite || busy} onChange={event => { setApiKey(event.target.value); setSaved(false); }} aria-describedby="vlm-key-help" placeholder={settings.api_key_configured ? t('configuration.vlm.keySaved') : t('configuration.vlm.keyEnter')} />
+              <p id="vlm-key-help" className="lx-muted">{keyRequired ? t('configuration.vlm.keyRequired') : t('configuration.vlm.keyKeep')} {t('configuration.vlm.keyEncrypted')}</p>
             </div>
-            <div className="lx-field"><label className="lx-label" htmlFor="vlm-confidence">Ngưỡng tin cậy gọi VLM</label>
+            <div className="lx-field"><label className="lx-label" htmlFor="vlm-confidence">{t('configuration.vlm.confidence')}</label>
               <input id="vlm-confidence" className="lx-input" type="number" min="0" max="1" step="0.01" required value={confidence} disabled={!canWrite || busy} onChange={event => { setConfidence(event.target.value); setSaved(false); }} aria-describedby="vlm-confidence-help" />
-              <p id="vlm-confidence-help" className="lx-muted">Từ 0 đến 1, mặc định 0.85. Gọi VLM khi điểm tin cậy của detector thấp hơn ngưỡng; nhãn xung đột hoặc detector chưa xác minh cũng có thể kích hoạt VLM. Đây là ngưỡng định tuyến, không phải điểm tin cậy của câu trả lời VLM.</p>
+              <p id="vlm-confidence-help" className="lx-muted">{t('configuration.vlm.confidenceHelp')}</p>
             </div>
           </>}
           </div>
           {error && <p role="alert">{error}</p>}
-          {saved && <p role="status">Đã lưu cấu hình VLM. Tạo phiên bản cấu hình QC mới và bật VLM để sử dụng.</p>}
+          {saved && <p role="status">{t('configuration.vlm.saved')}</p>}
           <div className="lx-gap__actions">
-            <button className="lx-btn" type="button" disabled={busy} onClick={() => dialog.current?.close()}>Đóng</button>
-            <button className="lx-btn" type="button" disabled={busy || loading} onClick={reload} title="Lấy lại cấu hình đã lưu và bỏ các thay đổi chưa lưu">Tải lại</button>
-            {canWrite && <button className="lx-btn lx-btn--primary" type="submit" disabled={!settings || busy || loading}>{busy ? 'Đang lưu…' : 'Lưu cấu hình VLM'}</button>}
+            <button className="lx-btn" type="button" disabled={busy} onClick={() => dialog.current?.close()}>{t('configuration.close')}</button>
+            <button className="lx-btn" type="button" disabled={busy || loading} onClick={reload} title={t('configuration.vlm.reloadTitle')}>{t('configuration.vlm.reload')}</button>
+            {canWrite && <button className="lx-btn lx-btn--primary" type="submit" disabled={!settings || busy || loading}>{busy ? t('configuration.vlm.saving') : t('configuration.vlm.save')}</button>}
           </div>
         </form>
       </div>

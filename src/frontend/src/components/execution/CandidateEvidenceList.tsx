@@ -3,6 +3,7 @@
 import React from 'react';
 import type { components } from '@/lib/api/contract';
 import { AiReEvaluate } from '@/components/review/AiReEvaluate';
+import { useI18n } from '@/lib/i18n';
 
 export type Candidate = components['schemas']['Candidate'];
 
@@ -27,16 +28,17 @@ export function CandidateEvidenceList({
   error = null,
   reEvaluateRevision = null,
 }: CandidateEvidenceListProps) {
+  const { t } = useI18n();
   const hasDedup = dedupCount !== undefined && dedupCount !== null;
   const hasRaw = rawCount !== undefined && rawCount !== null;
 
   return (
-    <section className="lx-card" aria-label="Danh sách Candidate và Evidence">
+    <section className="lx-card" aria-label={t('analysis.cand.aria')}>
       <header className="lx-card__head">
         <div>
-          <span className="lx-cell__main">Candidate nghi vấn & Evidence</span>
+          <span className="lx-cell__main">{t('analysis.cand.title')}</span>
         </div>
-        <span className="lx-subtle">Chỉ đọc · Lineage theo run</span>
+        <span className="lx-subtle">{t('analysis.cand.readOnly')}</span>
       </header>
 
       <div className="lx-card__body lx-stack" style={{ gap: 12 }}>
@@ -44,15 +46,15 @@ export function CandidateEvidenceList({
           <div className="lx-callout lx-callout--info">
             <span className="lx-callout__text" style={{ fontSize: '13px' }}>
               {hasRaw
-                ? `Candidate: ${rawCount} bản ghi thô → ${dedupCount} sau khi gộp trùng.`
-                : `Candidate: ${dedupCount} sau khi gộp trùng.`}
+                ? t('analysis.cand.rawToDedup', { raw: rawCount, dedup: dedupCount })
+                : t('analysis.cand.dedupOnly', { dedup: dedupCount })}
             </span>
           </div>
         )}
 
         {error ? (
           <div className="lx-callout" role="alert">
-            <strong>Không tải được danh sách candidate</strong>
+            <strong>{t('analysis.cand.loadFailed')}</strong>
             <div>{error}</div>
           </div>
         ) : isLoading ? (
@@ -61,7 +63,7 @@ export function CandidateEvidenceList({
               <tbody>
                 <tr>
                   <td className="c lx-subtle" colSpan={6}>
-                    Đang tải candidate và evidence…
+                    {t('analysis.cand.loading')}
                   </td>
                 </tr>
               </tbody>
@@ -69,16 +71,16 @@ export function CandidateEvidenceList({
           </div>
         ) : candidates === undefined || candidates === null ? (
           <div className="lx-callout lx-callout--neutral" role="status">
-            <strong>Chưa có dữ liệu candidate</strong>
+            <strong>{t('analysis.cand.noDataTitle')}</strong>
             <div>
-              Lần chạy này chưa có dữ liệu candidate.
+              {t('analysis.cand.noData')}
             </div>
           </div>
         ) : candidates.length === 0 ? (
           <div className="lx-callout lx-callout--neutral" role="status">
-            <strong>Chưa có candidate nghi vấn</strong>
+            <strong>{t('analysis.cand.emptyTitle')}</strong>
             <div>
-              Chưa có candidate nghi vấn nào cho lần chạy này (không tự động xem là đạt kết quả).
+              {t('analysis.cand.empty')}
             </div>
           </div>
         ) : (
@@ -88,11 +90,11 @@ export function CandidateEvidenceList({
                 <tr>
                   <th style={{ width: '80px' }}>Engine</th>
                   <th style={{ width: '130px' }}>Frame</th>
-                  <th style={{ width: '90px' }}>Nhóm lỗi</th>
-                  <th style={{ width: '120px' }}>Neo (Anchor)</th>
-                  <th>Evidence (Bằng chứng)</th>
-                  <th style={{ width: '90px' }}>Mức độ</th>
-                  {reEvaluateRevision && <th style={{ width: '220px' }}>Đánh giá AI</th>}
+                  <th style={{ width: '90px' }}>{t('analysis.cand.col.family')}</th>
+                  <th style={{ width: '120px' }}>{t('analysis.cand.col.anchor')}</th>
+                  <th>{t('analysis.cand.col.evidence')}</th>
+                  <th style={{ width: '90px' }}>{t('analysis.cand.col.severity')}</th>
+                  {reEvaluateRevision && <th style={{ width: '220px' }}>{t('analysis.cand.col.ai')}</th>}
                 </tr>
               </thead>
               <tbody>
@@ -133,20 +135,20 @@ export function CandidateEvidenceList({
                         <div className="lx-stack" style={{ gap: 4 }}>
                           {ev.rule_id && (
                             <div>
-                              <strong>Quy tắc: </strong>
+                              <strong>{t('analysis.cand.ev.rule')} </strong>
                               <span className="lx-mono">{ev.rule_id}</span>
                             </div>
                           )}
                           {ev.prediction_class && (
                             <div>
-                              <strong>Lớp dự đoán: </strong>
+                              <strong>{t('analysis.cand.ev.predClass')} </strong>
                               <span className="lx-mono">{ev.prediction_class}</span>
                             </div>
                           )}
 
                           {ev.prediction_bbox && (
                             <div>
-                              <strong>BBox dự đoán: </strong>
+                              <strong>{t('analysis.cand.ev.predBox')} </strong>
                               <span className="lx-mono">
                                 [{ev.prediction_bbox.x1}, {ev.prediction_bbox.y1}, {ev.prediction_bbox.x2}, {ev.prediction_bbox.y2}]
                               </span>
@@ -154,25 +156,25 @@ export function CandidateEvidenceList({
                           )}
                           {ev.iou !== undefined && ev.iou !== null && (
                             <div>
-                              <strong>Intersection over Union (IoU): </strong>
+                              <strong>{t('analysis.evidence.iouLabel')} </strong>
                               <span className="lx-mono">{(ev.iou as number).toFixed(4)}</span>
                             </div>
                           )}
                           {ev.expected && (
                             <div>
-                              <strong>Kỳ vọng: </strong>
+                              <strong>{t('analysis.cand.ev.expected')} </strong>
                               <span>{ev.expected}</span>
                             </div>
                           )}
                           {ev.actual && (
                             <div>
-                              <strong>Thực tế: </strong>
+                              <strong>{t('analysis.cand.ev.actual')} </strong>
                               <span>{ev.actual}</span>
                             </div>
                           )}
                           {ev.confidence !== undefined && ev.confidence !== null && (
                             <div>
-                              <strong>Độ tin cậy: </strong>
+                              <strong>{t('analysis.cand.ev.confidence')} </strong>
                               <span className="lx-mono">{(ev.confidence as number).toFixed(2)}</span>
                             </div>
                           )}
@@ -204,7 +206,7 @@ export function CandidateEvidenceList({
 
       <footer className="lx-card__foot">
         <span>
-          Candidate là nghi vấn do engine sinh ra, mang tính bất biến sau khi ghi (FR-AGG-01). Mọi quyết định xác nhận lỗi thuộc về Reviewer tại Review Center.
+          {t('analysis.cand.foot')}
         </span>
       </footer>
     </section>
