@@ -26,12 +26,12 @@ describe('VLM settings', () => {
     mocks.save.mockResolvedValue({ ...settings, revision: 8, confidence_threshold: 0.60 });
     render(<ModelsGuidelinesCard />);
     const row = screen.getByRole('row', { name: /Mô hình thị giác – ngôn ngữ/ });
-    expect(await within(row).findByText('0.85')).toBeInTheDocument();
+    expect(await within(row).findByText('0,85')).toBeInTheDocument();
     fireEvent.click(within(row).getByRole('button', { name: 'Chỉnh mô hình' }));
     fireEvent.change(await screen.findByLabelText('Ngưỡng tin cậy gọi VLM'), { target: { value: '0.60' } });
     fireEvent.click(screen.getByRole('button', { name: 'Lưu cấu hình VLM' }));
     await waitFor(() => expect(mocks.save).toHaveBeenCalledWith(expect.objectContaining({ confidence_threshold: 0.60 })));
-    expect(await within(row).findByText('0.60')).toBeInTheDocument();
+    expect(await within(row).findByText('0,60')).toBeInTheDocument();
   });
 
   it('reload restores the saved threshold and discards unsaved key and endpoint', async () => {

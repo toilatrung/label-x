@@ -63,7 +63,7 @@ describe('Guidelines page', () => {
       ? json({ code: 'NOT_FOUND', message: "Guideline version 'v9' không tồn tại.", request_id: 'r1' }, 404)
       : json({ next: null, previous: null, results: [rule('VEH-03', 'Nội dung')] }));
     await screen.findByText('VEH-03');
-    fireEvent.change(screen.getByLabelText('Guideline version'), { target: { value: 'v9' } });
+    fireEvent.change(screen.getByLabelText('Phiên bản Guideline'), { target: { value: 'v9' } });
     fireEvent.click(screen.getByRole('button', { name: 'Lọc' }));
     const alert = await screen.findByRole('alert');
     expect(within(alert).getByText('Không tải được guideline')).toBeDefined();

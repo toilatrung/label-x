@@ -12,10 +12,12 @@ import { SnapshotInUseExtra, SnapshotRevisionFields } from '@/components/snapsho
 import { useAuth } from '@/lib/auth/auth-context';
 import { canAccessAnalysis, hasDatasetPermission } from '@/lib/auth/roles';
 import { errorMessage } from '@/lib/api/errors';
-import { formatDateTime, shortRevision, snapshotCode } from '@/lib/format';
+import { shortRevision, snapshotCode } from '@/lib/format';
+import { translate, useI18n } from '@/lib/i18n';
 import { useDatasetRevisions, useDatasets, useLatestSnapshotRun, usePublishedConfigs, useSnapshot, useSnapshotHistory, useTasks } from '@/lib/snapshots/queries';
 
 function SnapshotWorkspace() {
+  const { t, formatDateTime } = useI18n();
   const { session, isLoading, datasetId, setDatasetId } = useAuth();
   const router = useRouter();
   const search = useSearchParams();
@@ -76,7 +78,7 @@ function SnapshotWorkspace() {
     if (!nextCursor) return;
 
     if (visitedCursorsRef.current.has(nextCursor)) {
-      setPaginationError('Phát hiện vòng lặp cursor từ máy chủ.');
+      setPaginationError(translate('analysis.page.cursorLoop'));
       return;
     }
     visitedCursorsRef.current.add(nextCursor);
@@ -114,7 +116,7 @@ function SnapshotWorkspace() {
   const displayTaxonomy = item ? (item.taxonomy_version ?? snapshotDataset?.taxonomy_version ?? undefined)
     : (selectedDataset?.taxonomy_version ?? undefined);
 
-  if (isLoading || !session) return <p role="status">Đang tải phiên làm việc…</p>;
+  if (isLoading || !session) return <p role="status">{t('analysis.page.sessionLoading')}</p>;
   if (!canEnter) return <ForbiddenView requiredPermission="Quality Assurance Lead / Quality Control Admin / Super Admin" />;
 
   const isSearchingLocked =
@@ -134,77 +136,81 @@ function SnapshotWorkspace() {
       taxonomyVersion: displayTaxonomy,
     }}
     pageHeader={<div className="lx-head"><div className="lx-head__text"><h1 className="lx-h1">Snapshot</h1>
-      <p className="lx-lead">Snapshot khoá một phiên bản annotation để kiểm tra. Snapshot không thể sửa; nếu annotation thay đổi, hệ thống tạo revision và snapshot mới.</p></div>
-      {id ? <div className="lx-actions"><Link className="lx-btn" href="/analysis">Tạo snapshot mới</Link></div> : null}</div>}>
-    {rawId && !id && <div className="lx-callout" role="alert">ID Snapshot không hợp lệ.</div>}
+      <p className="lx-lead">{t('analysis.page.lead')}</p></div>
+      {id ? <div className="lx-actions"><Link className="lx-btn" href="/analysis">{t('analysis.page.createNew')}</Link></div> : null}</div>}>
+    {rawId && !id && <div className="lx-callout" role="alert">{t('analysis.page.invalidId')}</div>}
     {id ? <>
       <FlowNav flow="analysis" currentStep={1} variant="tabs" />
-      {detail.isPending && <p role="status">Đang tải Snapshot #{id}…</p>}
+      {detail.isPending && <p role="status">{t('analysis.page.snapshotLoading', { id })}</p>}
       {detail.isError && <div className="lx-callout" role="alert">{errorMessage(detail.error)}
-        <button className="lx-btn" type="button" onClick={() => void detail.refetch()}>Thử lại</button></div>}
-      {detail.isSuccess && !item && <div className="lx-callout" role="alert">Bạn không có quyền xem Snapshot này.</div>}
+        <button className="lx-btn" type="button" onClick={() => void detail.refetch()}>{t('analysis.page.retry')}</button></div>}
+      {detail.isSuccess && !item && <div className="lx-callout" role="alert">{t('analysis.page.noSnapshotAccess')}</div>}
       {item && <SnapshotDetail item={item} />}
     </> : <div className="lx-cols">
-      <section className="lx-card lx-main" aria-label="Tạo snapshot mới">
+      <section className="lx-card lx-main" aria-label={t('analysis.page.createNew')}>
         <FlowNav flow="analysis" currentStep={1} variant="tabs" inCard />
-        <div className="lx-card__head"><h2 className="lx-h2">Tạo snapshot mới</h2></div>
+        <div className="lx-card__head"><h2 className="lx-h2">{t('analysis.page.createNew')}</h2></div>
         <div className="lx-card__body lx-stack">
           <SnapshotRevisionFields revisions={revisions} dataset={
-            <div className="lx-field"><label className="lx-label" htmlFor="snapshot-dataset">Dataset / project CVAT</label>
+            <div className="lx-field"><label className="lx-label" htmlFor="snapshot-dataset">{t('analysis.page.datasetField')}</label>
               <select id="snapshot-dataset" className="lx-select" value={datasetId ?? ''} disabled={requestLocked}
                 onChange={event => setDatasetId(event.target.value ? Number(event.target.value) : null)}>
-                <option value="">Chọn Dataset</option>
+                <option value="">{t('analysis.page.chooseDataset')}</option>
                 {datasetId !== null && !selectedDataset && <option value={datasetId}>Dataset #{datasetId}</option>}
                 {allDatasets.map(dataset => <option key={dataset.id} value={dataset.id}>
-                  {dataset.name} · project #{dataset.cvat_project_id}</option>)}
+                  {dataset.name} · {t('analysis.page.projectNo', { id: dataset.cvat_project_id })}</option>)}
               </select></div>} />
-          {datasetQuery.isPending && <p role="status">Đang tải Dataset…</p>}
+          {datasetQuery.isPending && <p role="status">{t('analysis.page.datasetsLoading')}</p>}
           {datasetQuery.isError && <div className="lx-callout" role="alert">{errorMessage(datasetQuery.error)}
-            <button className="lx-btn" type="button" onClick={() => void datasetQuery.refetch()}>Thử lại</button></div>}
+            <button className="lx-btn" type="button" onClick={() => void datasetQuery.refetch()}>{t('analysis.page.retry')}</button></div>}
           {datasetQuery.hasNextPage && <button className="lx-btn" type="button" disabled={datasetQuery.isFetchingNextPage}
-            onClick={() => void datasetQuery.fetchNextPage()}>Tải thêm Dataset</button>}
-          {datasetId === null && <p className="lx-muted">Vui lòng chọn một Dataset để tạo Snapshot.</p>}
+            onClick={() => void datasetQuery.fetchNextPage()}>{t('analysis.page.loadMoreDatasets')}</button>}
+          {datasetId === null && <p className="lx-muted">{t('analysis.page.pickDataset')}</p>}
           {datasetId !== null && !selectedDataset && datasetQuery.isSuccess && (
-            <div className="lx-callout" role="alert">Dataset không tồn tại hoặc bạn không có quyền truy cập.</div>
+            <div className="lx-callout" role="alert">{t('analysis.page.datasetMissing')}</div>
           )}
-          {selectedDataset && !canRead && <div className="lx-callout" role="alert">Bạn không có quyền xem Dataset này.</div>}
+          {selectedDataset && !canRead && <div className="lx-callout" role="alert">{t('analysis.page.noDatasetAccess')}</div>}
           {selectedDataset && canRead && <>
-            {taskQuery.isPending && <p role="status">Đang tải Task/Job…</p>}
+            {taskQuery.isPending && <p role="status">{t('analysis.page.tasksLoading')}</p>}
             {taskQuery.isError && <div className="lx-callout" role="alert">{errorMessage(taskQuery.error)}
-              <button className="lx-btn" type="button" onClick={() => void taskQuery.refetch()}>Thử lại</button></div>}
+              <button className="lx-btn" type="button" onClick={() => void taskQuery.refetch()}>{t('analysis.page.retry')}</button></div>}
             {taskQuery.data && <SnapshotForm key={`${session.user.id}:${datasetId}:${jobId}`} datasetId={datasetId!}
               tasks={taskQuery.data} canCreate={canCreate} initialJobId={jobId} onRequestLockChange={setRequestLocked} />}
           </>}
         </div>
       </section>
-      <section className="lx-card lx-side" aria-label="Snapshot đang dùng"><div className="lx-card__head"><h2 className="lx-h2">Snapshot đang dùng</h2>
-        {recentLocked && <span className="lx-badge lx-badge--success">Đã khoá</span>}</div>
+      <section className="lx-card lx-side" aria-label={t('analysis.page.inUse')}><div className="lx-card__head"><h2 className="lx-h2">{t('analysis.page.inUse')}</h2>
+        {recentLocked && <span className="lx-badge lx-badge--success">{t('analysis.page.locked')}</span>}</div>
         <div className="lx-card__body">{recent.isError && !recentLocked ? <div className="lx-callout" role="alert">{errorMessage(recent.error)}
-          <button className="lx-btn" type="button" onClick={() => void recent.refetch()}>Thử lại</button></div>
+          <button className="lx-btn" type="button" onClick={() => void recent.refetch()}>{t('analysis.page.retry')}</button></div>
         : paginationError ? <div className="lx-callout" role="alert">{paginationError}</div>
         : recentLocked ? <div className="lx-stack"><dl className="lx-kv">
-          <dt>Mã snapshot</dt><dd className="lx-mono"><Link href={`/analysis?snapshotId=${recentLocked.id}`}>{snapshotCode(recentLocked.id)}</Link></dd>
-          <dt>Annotation revision</dt><dd className="lx-mono" title={recentLocked.revision_hash ?? undefined}>{shortRevision(recentLocked.revision_hash)}</dd>
+          <dt>{t('analysis.page.kv.code')}</dt><dd className="lx-mono"><Link href={`/analysis?snapshotId=${recentLocked.id}`}>{snapshotCode(recentLocked.id)}</Link></dd>
+          <dt>{t('common.term.annotationRevision')}</dt><dd className="lx-mono" title={recentLocked.revision_hash ?? undefined}>{shortRevision(recentLocked.revision_hash)}</dd>
           <dt>Taxonomy</dt><dd>{recentLocked.taxonomy_version || '—'}</dd>
           <dt>Guideline</dt><dd>{recentLocked.guideline_version || '—'}</dd>
-          <dt>Tạo bởi</dt><dd>User #{recentLocked.created_by} · {formatDateTime(recentLocked.created_at)}</dd>
+          <dt>{t('analysis.page.kv.createdBy')}</dt><dd>{t('analysis.page.userNo', { id: recentLocked.created_by })} · {formatDateTime(recentLocked.created_at)}</dd>
         </dl>
-          {inUseRunQuery.isError ? <SnapshotInUseExtra error={errorMessage(inUseRunQuery.error)} /> : <dl className="lx-kv lx-stack--divider" aria-label="Quality Control Run mới nhất của Snapshot">
-            <dt>Mô hình độc lập</dt><dd>{inUseRunQuery.isPending ? 'Đang tải…' : inUseRun?.model_artifact ? `${inUseRun.model_artifact.name} ${inUseRun.model_artifact.version}` : '—'}</dd>
-            <dt>Cấu hình kiểm tra</dt><dd>{inUseRunQuery.isPending ? 'Đang tải…' : inUseRun ? (inUseConfig?.name ?? `Phiên bản #${inUseRun.config_version_id}`) : '—'}</dd>
-            <dt>Seed lấy mẫu</dt><dd className="lx-mono">{inUseRunQuery.isPending ? 'Đang tải…' : inUseRun ? inUseRun.seed : '—'}</dd>
+          {inUseRunQuery.isError ? <SnapshotInUseExtra error={errorMessage(inUseRunQuery.error)} /> : <dl className="lx-kv lx-stack--divider" aria-label={t('analysis.page.latestRunAria')}>
+            <dt>{t('analysis.page.kv.model')}</dt><dd>{inUseRunQuery.isPending ? t('analysis.page.loading') : inUseRun?.model_artifact ? `${inUseRun.model_artifact.name} ${inUseRun.model_artifact.version}` : '—'}</dd>
+            <dt>{t('analysis.page.kv.config')}</dt><dd>{inUseRunQuery.isPending ? t('analysis.page.loading') : inUseRun ? (inUseConfig?.name ?? t('analysis.page.versionNo', { id: inUseRun.config_version_id })) : '—'}</dd>
+            <dt>{t('analysis.page.kv.seed')}</dt><dd className="lx-mono">{inUseRunQuery.isPending ? t('analysis.page.loading') : inUseRun ? inUseRun.seed : '—'}</dd>
           </dl>}
-          {inUseRunQuery.isSuccess && !inUseRun && <p className="lx-muted lx-text-13">Snapshot này chưa có Quality Control Run nên chưa có mô hình, cấu hình và seed.</p>}
+          {inUseRunQuery.isSuccess && !inUseRun && <p className="lx-muted lx-text-13">{t('analysis.page.noRunYet')}</p>}
         </div> : isSearchingLocked && datasetId ? (
-          <p className="lx-muted" role="status">Đang tải…</p>
+          <p className="lx-muted" role="status">{t('analysis.page.loading')}</p>
         ) : (
-          <p className="lx-muted">{datasetId === null ? 'Vui lòng chọn một Dataset để tạo Snapshot.' : 'Chưa có Snapshot đã khóa.'}</p>
+          <p className="lx-muted">{datasetId === null ? t('analysis.page.pickDataset') : t('analysis.page.noLocked')}</p>
         )}</div>
       </section>
     </div>}
   </AppShell>;
 }
 
+function OpeningFallback() {
+  return <p role="status">{useI18n().t('analysis.page.opening')}</p>;
+}
+
 export default function AnalysisPage() {
-  return <Suspense fallback={<p role="status">Đang mở Snapshot…</p>}><SnapshotWorkspace /></Suspense>;
+  return <Suspense fallback={<OpeningFallback />}><SnapshotWorkspace /></Suspense>;
 }

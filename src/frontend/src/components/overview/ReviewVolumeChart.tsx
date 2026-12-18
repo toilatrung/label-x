@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { errorMessage } from '@/lib/api/errors';
-import { formatCount } from '@/lib/format';
+import { useI18n } from '@/lib/i18n';
 import { useReviewVolume, type ReviewVolume, type ReviewVolumeQuery } from '@/lib/overview/api';
 
 /** Backend gom theo ngày ở múi giờ Asia/Ho_Chi_Minh (TIME_ZONE); khoảng mặc định tính cùng múi giờ. */
@@ -40,6 +40,7 @@ export function fillPeriods(volume: ReviewVolume, query: ReviewVolumeQuery) {
 }
 
 export function ReviewVolumeChart({ runId }: { runId: number | null }) {
+  const { t, formatNumber: formatCount } = useI18n();
   const [query, setQuery] = React.useState<ReviewVolumeQuery>(() => defaultVolumeQuery());
   const invalidRange = query.date_from > query.date_to;
   const volume = useReviewVolume(runId, query);
@@ -47,36 +48,36 @@ export function ReviewVolumeChart({ runId }: { runId: number | null }) {
   const max = Math.max(0, ...rows.map(row => row.frames));
   const frames = rows.reduce((sum, row) => sum + row.frames, 0);
   const decisions = rows.reduce((sum, row) => sum + row.decisions, 0);
-  const unit = query.granularity === 'week' ? 'tuần' : 'ngày';
+  const unitLabel = t(query.granularity === 'week' ? 'overview.volume.byWeek.aria' : 'overview.volume.byDay.aria');
   const label = (row: { period: string; frames: number; decisions: number }) =>
-    `${query.granularity === 'week' ? 'Tuần từ ' : ''}${shortDate(row.period)}: ${formatCount(row.frames)} frame, ${formatCount(row.decisions)} quyết định`;
+    t(query.granularity === 'week' ? 'overview.volume.weekPoint' : 'overview.volume.dayPoint', { date: shortDate(row.period), frames: formatCount(row.frames), decisions: formatCount(row.decisions) });
   const update = (patch: Partial<ReviewVolumeQuery>) => setQuery(current => ({ ...current, ...patch }));
 
   return <div className="lx-stack lx-stack--2">
-    <div className="lx-row lx-row--between"><span className="lx-muted">Frame đã review</span>
-      <select className="lx-select lx-select--auto" aria-label="Chu kỳ" value={query.granularity}
+    <div className="lx-row lx-row--between"><span className="lx-muted">{t('overview.volume.title')}</span>
+      <select className="lx-select lx-select--auto" aria-label={t('overview.volume.period')} value={query.granularity}
         onChange={event => update({ granularity: event.target.value as ReviewVolumeQuery['granularity'] })}>
-        <option value="day">Theo ngày</option><option value="week">Theo tuần</option>
+        <option value="day">{t('overview.volume.day')}</option><option value="week">{t('overview.volume.week')}</option>
       </select></div>
     <div className="lx-row lx-row--nowrap">
-      <input className="lx-input" type="date" aria-label="Từ ngày" value={query.date_from} max={query.date_to}
+      <input className="lx-input" type="date" aria-label={t('overview.volume.from')} value={query.date_from} max={query.date_to}
         onChange={event => event.target.value && update({ date_from: event.target.value })} />
-      <input className="lx-input" type="date" aria-label="Đến ngày" value={query.date_to} min={query.date_from}
+      <input className="lx-input" type="date" aria-label={t('overview.volume.to')} value={query.date_to} min={query.date_from}
         onChange={event => event.target.value && update({ date_to: event.target.value })} />
     </div>
-    {invalidRange ? <span className="lx-hint" role="alert">Ngày bắt đầu phải trước ngày kết thúc.</span>
-      : volume.isPending ? <span className="lx-hint" role="status">Đang tải khối lượng review…</span>
+    {invalidRange ? <span className="lx-hint" role="alert">{t('overview.volume.invalidRange')}</span>
+      : volume.isPending ? <span className="lx-hint" role="status">{t('overview.volume.loading')}</span>
         : volume.isError ? <div className="lx-callout" role="alert">{errorMessage(volume.error)}
-          <button className="lx-btn lx-btn--sm" type="button" onClick={() => void volume.refetch()}>Thử lại</button></div>
+          <button className="lx-btn lx-btn--sm" type="button" onClick={() => void volume.refetch()}>{t('overview.volume.retry')}</button></div>
           : <>
-            <div className="lx-vbars" role="list" aria-label={`Frame đã review theo ${unit}`}>
+            <div className="lx-vbars" role="list" aria-label={unitLabel}>
               {rows.map(row => <i key={row.period} role="listitem" tabIndex={0} aria-label={label(row)} title={label(row)}
                 className={row.frames ? undefined : 'is-zero'} style={{ height: `${max ? row.frames / max * 100 : 0}%` }} />)}
             </div>
             {rows.length > 0 && <div className="lx-vbars__axis"><span>{shortDate(rows[0].period)}</span><span>{shortDate(rows[rows.length - 1].period)}</span></div>}
             <span className="lx-hint">{frames || decisions
-              ? `${formatCount(frames)} frame · ${formatCount(decisions)} quyết định review trong khoảng đã chọn`
-              : 'Chưa có frame nào được review trong khoảng đã chọn'}</span>
+              ? t('overview.volume.summary', { frames: formatCount(frames), decisions: formatCount(decisions) })
+              : t('overview.volume.empty')}</span>
           </>}
   </div>;
 }

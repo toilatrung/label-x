@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { currentGroundTruth, lockGroundTruth, previewGroundTruth, uploadGroundTruth } from '@/lib/execution/api';
 import { ApiRequestError, errorMessage } from '@/lib/api/errors';
-import { formatCount } from '@/lib/format';
+import { useI18n } from '@/lib/i18n';
 
 function groundTruthErrorMessage(error: unknown): string {
   // Validation messages describe how to correct the uploaded file. Keep server
@@ -22,6 +22,7 @@ export function GroundTruthUpload({ datasetId, snapshotId, userId, enabled, busy
   isSuperAdmin?: boolean;
   onImportPendingChange?: (pending: boolean) => void;
 }) {
+  const { t, formatNumber: formatCount } = useI18n();
   const queryClient = useQueryClient();
   const [file, setFile] = useState<File | null>(null);
   const [mapping, setMapping] = useState('bdd100k-det-10-v1');
@@ -60,39 +61,39 @@ export function GroundTruthUpload({ datasetId, snapshotId, userId, enabled, busy
     } catch (err) { setError(groundTruthErrorMessage(err)); }
     finally { setWorking(false); }
   }
-  return <section className="lx-stack" aria-label="Ground Truth lưu tạm">
-    <div className="lx-field"><label className="lx-label" htmlFor="ground-truth-file">Upload Ground Truth</label>
+  return <section className="lx-stack" aria-label={t('analysis.gt.aria')}>
+    <div className="lx-field"><label className="lx-label" htmlFor="ground-truth-file">{t('analysis.gt.upload')}</label>
       <input id="ground-truth-file" className="lx-input" type="file" accept=".json,application/json"
         disabled={!enabled || working || busy || !snapshotId}
         onChange={(e) => { setFile(e.target.files?.[0] ?? null); setKey(null); setError(null); }} />
-      <span className="lx-hint">JSON labelx.metric.gt.v1, tối đa 20 MiB. Bounding box dùng tọa độ pixel của Snapshot đã chọn.</span>
+      <span className="lx-hint">{t('analysis.gt.format')}</span>
       <span className="lx-hint">{snapshotId
-        ? `Đang upload cho Snapshot #${snapshotId}. Ground Truth được kiểm tra theo task, frame, class và kích thước ảnh.`
-        : 'Chọn Dataset và Snapshot đã khoá trước khi upload Ground Truth.'}</span>
+        ? t('analysis.gt.uploadingFor', { id: snapshotId })
+        : t('analysis.gt.pickFirst')}</span>
     </div>
-    <div className="lx-field"><label className="lx-label" htmlFor="ground-truth-mapping">Mapping class của Ground Truth</label>
+    <div className="lx-field"><label className="lx-label" htmlFor="ground-truth-mapping">{t('analysis.gt.mapping')}</label>
       <input id="ground-truth-mapping" className="lx-input" value={mapping} disabled={!enabled || working || busy}
         onChange={(e) => { setMapping(e.target.value); setKey(null); }} /></div>
     <button type="button" className="lx-btn lx-btn--sm" disabled={!enabled || !snapshotId || !file || !mapping.trim() || working || busy}
-      onClick={() => void act(true)}>{working ? 'Đang xử lý…' : 'Upload Ground Truth'}</button>
-    {query.isPending && datasetId !== null && <p className="lx-hint">Đang tải Ground Truth…</p>}
+      onClick={() => void act(true)}>{working ? t('analysis.gt.working') : t('analysis.gt.upload')}</button>
+    {query.isPending && datasetId !== null && <p className="lx-hint">{t('analysis.gt.loading')}</p>}
     {query.isError && <p role="alert" className="lx-callout">{errorMessage(query.error)}</p>}
     {current ? <div className="lx-stack">
-      <span className="lx-hint">{current.filename} · {formatCount(current.frame_count)} frame · {formatCount(current.box_count)} bbox</span>
+      <span className="lx-hint">{current.filename} · {t('analysis.gt.counts', { frames: formatCount(current.frame_count), boxes: formatCount(current.box_count) })}</span>
       {!current.deleted_at && <button type="button" className="lx-btn lx-btn--sm" disabled={working || busy}
-        onClick={() => void showPreview()}>Xem Ground Truth</button>}
+        onClick={() => void showPreview()}>{t('analysis.gt.view')}</button>}
       {preview?.reference_id === current.reference.id && <details className="lx-stack" open>
-        <summary>Annotation Ground Truth theo frame</summary><pre className="lx-code">{JSON.stringify(preview.frames, null, 2)}</pre>
+        <summary>{t('analysis.gt.perFrame')}</summary><pre className="lx-code">{JSON.stringify(preview.frames, null, 2)}</pre>
       </details>}
-      <span className="lx-hint">{current.deleted_at ? 'File đã xóa sau khi chạy thành công. Chạy lại cần upload lại.'
-        : current.reference.status === 'locked' ? 'Ground Truth đã duyệt, sẵn sàng chạy.'
-        : isSuperAdmin ? 'Super Admin có thể xem và duyệt Ground Truth này, kể cả do chính mình upload.'
-        : 'Chờ QA Lead khác người upload duyệt Ground Truth.'}</span>
+      <span className="lx-hint">{current.deleted_at ? t('analysis.gt.deleted')
+        : current.reference.status === 'locked' ? t('analysis.gt.approved')
+        : isSuperAdmin ? t('analysis.gt.adminCanApprove')
+        : t('analysis.gt.awaitingApproval')}</span>
       {!current.deleted_at && current.reference.status === 'draft'
         && (isSuperAdmin || current.reference.created_by !== userId) && <button type="button" className="lx-btn lx-btn--sm"
-          disabled={!enabled || working || busy || preview?.reference_id !== current.reference.id} onClick={() => void act(false)}>Duyệt Ground Truth</button>}
-    </div> : !query.isPending && !query.isError && <p className="lx-hint">Chưa upload Ground Truth cho Dataset này.</p>}
-    <p className="lx-hint">File được lưu tạm và tự xóa sau khi các run dùng nó hoàn tất, Metric đã tính thành công. Giữ bản gốc trên máy để upload lại.</p>
+          disabled={!enabled || working || busy || preview?.reference_id !== current.reference.id} onClick={() => void act(false)}>{t('analysis.gt.approve')}</button>}
+    </div> : !query.isPending && !query.isError && <p className="lx-hint">{t('analysis.gt.none')}</p>}
+    <p className="lx-hint">{t('analysis.gt.retention')}</p>
     {error && <p role="alert" className="lx-callout">{error}</p>}
   </section>;
 }

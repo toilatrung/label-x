@@ -19,7 +19,7 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: mockPush, replace: vi.fn() }),
 }));
 
-/* Số liệu mẫu cũ của API Explorer không được xuất hiện như dữ liệu thật. */
+/* Số liệu mẫu cũ của Trình khám phá API không được xuất hiện như dữ liệu thật. */
 const FORBIDDEN_SAMPLE_TEXT = /92\.4%|QC-091|Road Vision Highway$|12,500|Urban day/;
 
 const datasetsPage1: Dataset[] = [
@@ -153,13 +153,13 @@ function renderWithProviders(ui: React.ReactElement) {
 
 const dataset1: Dataset = datasetsPage1[0];
 
-describe('Overview: Quality Control Home và Quality Summary dùng dữ liệu thật', () => {
+describe('Overview: Trang chủ Kiểm soát chất lượng và Tóm tắt chất lượng dùng dữ liệu thật', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     currentSearchParam = '';
   });
 
-  describe('Quality Control Home', () => {
+  describe('Trang chủ Kiểm soát chất lượng', () => {
     it('hiển thị task/job/frame, run gần nhất, coverage và gate thật từ API cho từng dòng', async () => {
       const { authApi, calls } = setupMockEnv();
       await authApi.signIn('admin');
@@ -171,9 +171,9 @@ describe('Overview: Quality Control Home và Quality Summary dùng dữ liệu t
       expect(cells[1].textContent).toBe('1 / 2');
       expect(cells[2].textContent).toBe('588');
       expect(within(row).getByText('#107')).toBeDefined();
-      expect(within(row).getByText('Completed')).toBeDefined();
+      expect(within(row).getByText('Hoàn tất')).toBeDefined();
       expect(cells[5].textContent).toBe('5');
-      expect(within(row).getByText('Blocked')).toBeDefined();
+      expect(within(row).getByText('Bị chặn')).toBeDefined();
 
       const row2 = screen.getByText('labelx-drift-probe').closest('tr')!;
       await waitFor(() => expect(within(row2).getByText('Đạt')).toBeDefined());
@@ -195,8 +195,8 @@ describe('Overview: Quality Control Home và Quality Summary dùng dữ liệu t
       renderWithProviders(<QualityControlHome onDatasetSelect={onDatasetSelect} />);
 
       const row = (await screen.findByText('Parking Lot Real')).closest('tr')!;
-      expect(await within(row).findByText('Chưa có Quality Control Run')).toBeDefined();
-      expect(within(row).getByText('Not checked')).toBeDefined();
+      expect(await within(row).findByText('Chưa có Run kiểm soát chất lượng')).toBeDefined();
+      expect(within(row).getByText('Chưa kiểm tra')).toBeDefined();
       fireEvent.click(within(row).getByRole('button', { name: 'Tạo snapshot đầu tiên' }));
       expect(onDatasetSelect).toHaveBeenCalledWith(expect.objectContaining({ id: 3 }));
       expect(mockPush).toHaveBeenCalledWith('/analysis');
@@ -267,7 +267,7 @@ describe('Overview: Quality Control Home và Quality Summary dùng dữ liệu t
       // Mốc đồng bộ = lần đọc Dataset từ CVAT thành công gần nhất (B-7), không phải số minh họa của thiết kế.
       expect(screen.getByText('Đồng bộ CVAT vừa xong')).toBeDefined();
       expect(screen.queryByText('Đồng bộ CVAT 2 phút trước')).toBeNull();
-      expect(screen.getByText('Quality Control Run gần nhất')).toBeDefined();
+      expect(screen.getByText('Run kiểm soát chất lượng gần nhất')).toBeDefined();
     });
   });
 
@@ -319,15 +319,15 @@ describe('Overview: Quality Control Home và Quality Summary dùng dữ liệu t
     });
   });
 
-  describe('Quality Summary', () => {
+  describe('Tóm tắt chất lượng', () => {
     it('ghép run, gate, ledger, candidate, hàng đợi, escalation, rework và task từ API thật', async () => {
       const { authApi, calls } = setupMockEnv();
       await authApi.signIn('reviewer');
       renderWithProviders(<QualitySummary currentDataset={dataset1} />);
 
-      expect(await screen.findByText(/Tình trạng kiểm tra của labelx-dev · Quality Control Run #107 · Snapshot SNP-003\./)).toBeDefined();
-      expect(await screen.findByText('Release blocked')).toBeDefined();
-      expect(await screen.findByText('Coverage 66.2% chưa đạt ngưỡng 100.0% · 0 lỗi nghiêm trọng chưa đóng · 4 yêu cầu sửa chờ xử lý.')).toBeDefined();
+      expect(await screen.findByText(/Tình trạng kiểm tra của labelx-dev · Run kiểm soát chất lượng #107 · Snapshot SNP-003\./)).toBeDefined();
+      expect(await screen.findByText('Phát hành bị chặn')).toBeDefined();
+      expect(await screen.findByText('Độ phủ 66.2% chưa đạt ngưỡng 100.0% · 0 lỗi nghiêm trọng chưa đóng · 4 yêu cầu sửa chờ xử lý.')).toBeDefined();
       expect(screen.getByText('Ngưỡng yêu cầu 100.0%')).toBeDefined();
       expect(await screen.findByText('163')).toBeDefined();
       expect(screen.getByText('Sau khi gộp trùng; server chưa trả số bản ghi thô')).toBeDefined();
@@ -339,7 +339,7 @@ describe('Overview: Quality Control Home và Quality Summary dùng dữ liệu t
       expect(screen.getByText('2 job · 1 task trong CVAT')).toBeDefined();
 
       // Engine từ ledger, kèm cảnh báo đơn vị bị loại khỏi mẫu số.
-      expect(await screen.findByText('Duplicate / Overlap')).toBeDefined();
+      expect(await screen.findByText('Trùng lặp / Chồng lấn')).toBeDefined();
       expect(screen.getByText('Schema / Taxonomy')).toBeDefined();
       expect(screen.getByText(/^163 candidate issue · 576 \/ 576 frame hoàn tất/)).toBeDefined();
       expect(screen.getByText(/12 frame loại khỏi mẫu số \(12 ngoài phạm vi áp dụng; applicability 1\.0\.0\)/)).toBeDefined();
@@ -357,7 +357,7 @@ describe('Overview: Quality Control Home và Quality Summary dùng dữ liệu t
       expect(cells[2].textContent).toBe('588');
       await waitFor(() => expect(within(taskRow).getByText('Job 4 – 9 · 12 issue · đã review 1.2%')).toBeDefined());
       // B-3: coverage, candidate, lỗi đã xác nhận và gate theo Task từ tasks-quality.
-      expect([...cells].slice(3).map((cell) => cell.textContent)).toEqual(['66.2%', '161', '5', 'Partial']);
+      expect([...cells].slice(3).map((cell) => cell.textContent)).toEqual(['66.2%', '161', '5', 'Một phần']);
 
       // Candidate theo loại lỗi từ candidate-categories.
       const categoryCard = screen.getByText('Candidate theo loại lỗi').closest('section')!;
@@ -365,7 +365,7 @@ describe('Overview: Quality Control Home và Quality Summary dùng dữ liệu t
       expect(within(categoryCard).getByText('150')).toBeDefined();
       expect(within(categoryCard).getByText('Sai nhãn')).toBeDefined();
 
-      // Mọi vùng của Quality Summary đã có API: không còn cảnh báo chưa kết nối.
+      // Mọi vùng của Tóm tắt chất lượng đã có API: không còn cảnh báo chưa kết nối.
       expect(screen.queryByText(/Chức năng vẫn chưa được kết nối với server/)).toBeNull();
       expect(document.body.textContent).not.toMatch(FORBIDDEN_SAMPLE_TEXT);
       expect(screen.queryByText('124')).toBeNull();
@@ -402,7 +402,7 @@ describe('Overview: Quality Control Home và Quality Summary dùng dữ liệu t
 
       expect(await screen.findByText(/Không tải được trạng thái engine/)).toBeDefined();
       fireEvent.click(screen.getByRole('button', { name: 'Thử lại' }));
-      expect(await screen.findByText('Duplicate / Overlap')).toBeDefined();
+      expect(await screen.findByText('Trùng lặp / Chồng lấn')).toBeDefined();
       expect(ledgerCalls).toBe(2);
     });
 
@@ -430,7 +430,7 @@ describe('Overview: Quality Control Home và Quality Summary dùng dữ liệu t
       const { authApi, calls } = setupMockEnv();
       await authApi.signIn('admin');
       renderWithProviders(<QualitySummary currentDataset={datasetsPage2[0]} />);
-      expect(await screen.findByText(/Dataset chưa có Quality Control Run nào/)).toBeDefined();
+      expect(await screen.findByText(/Dataset chưa có Run kiểm soát chất lượng nào/)).toBeDefined();
       expect(screen.getByRole('link', { name: 'Tạo snapshot đầu tiên' }).getAttribute('href')).toBe('/analysis');
       expect(screen.getByText(/Dataset chưa có Task nào được đồng bộ từ CVAT/)).toBeDefined();
       expect(calls.some((c) => /\/api\/runs\/\d+\//.test(c) || c.startsWith('/api/queues/'))).toBe(false);
@@ -443,9 +443,9 @@ describe('Overview: Quality Control Home và Quality Summary dùng dữ liệu t
         ? Response.json({ detail: 'down' }, { status: 503 }) : undefined) });
       await authApi.signIn('admin');
       renderWithProviders(<QualitySummary currentDataset={dataset1} />);
-      expect(await screen.findByText(/Không tải được Quality Control Run/)).toBeDefined();
+      expect(await screen.findByText(/Không tải được Run kiểm soát chất lượng/)).toBeDefined();
       fireEvent.click(screen.getByRole('button', { name: 'Thử lại' }));
-      expect(await screen.findByText(/Quality Control Run #107/)).toBeDefined();
+      expect(await screen.findByText(/Run kiểm soát chất lượng #107/)).toBeDefined();
     });
 
     it('chưa chọn Dataset: trạng thái rỗng, giữ liên kết thật', async () => {
@@ -453,17 +453,17 @@ describe('Overview: Quality Control Home và Quality Summary dùng dữ liệu t
       await authApi.signIn('admin');
       renderWithProviders(<QualitySummary currentDataset={null} />);
       expect(screen.getByText('Chưa có Dataset trong ngữ cảnh làm việc.')).toBeDefined();
-      expect(screen.getByRole('link', { name: 'Xem Quality Report' }).getAttribute('href')).toBe('/reports');
-      expect(screen.getByRole('link', { name: 'Vào Review Center →' }).getAttribute('href')).toBe('/review');
+      expect(screen.getByRole('link', { name: 'Xem Báo cáo chất lượng' }).getAttribute('href')).toBe('/reports');
+      expect(screen.getByRole('link', { name: 'Vào Trung tâm Review →' }).getAttribute('href')).toBe('/review');
       expect(document.body.textContent).not.toMatch(FORBIDDEN_SAMPLE_TEXT);
     });
 
-    it('liên kết Quality Gate, Execution History, hàng đợi là Link thật', async () => {
+    it('liên kết Cổng chất lượng, Lịch sử thực thi, hàng đợi là Link thật', async () => {
       const { authApi } = setupMockEnv();
       await authApi.signIn('reviewer');
       renderWithProviders(<QualitySummary currentDataset={dataset1} />);
-      expect((await screen.findByRole('link', { name: 'Xem Quality Gate' })).getAttribute('href')).toBe('/reports/gate');
-      expect(screen.getByRole('link', { name: 'Xem Execution History' }).getAttribute('href')).toBe('/analysis/history');
+      expect((await screen.findByRole('link', { name: 'Xem Cổng chất lượng' })).getAttribute('href')).toBe('/reports/gate');
+      expect(screen.getByRole('link', { name: 'Xem Lịch sử thực thi' }).getAttribute('href')).toBe('/analysis/history');
       expect(screen.getByRole('link', { name: 'Mở hàng đợi' }).getAttribute('href')).toBe('/review');
     });
 
@@ -491,7 +491,7 @@ describe('Overview: Quality Control Home và Quality Summary dùng dữ liệu t
       await authApi.signIn('reviewer');
       renderWithProviders(<Home />);
       expect(await screen.findByText(/Tình trạng kiểm tra của labelx-dev/)).toBeDefined();
-      expect(await screen.findByText('#107 · Completed')).toBeDefined();
+      expect(await screen.findByText('#107 · Hoàn tất')).toBeDefined();
       expect(screen.getByText('SNP-003')).toBeDefined();
       expect(document.body.textContent).not.toMatch(/QC-0|SNP-014/);
     });
@@ -560,13 +560,13 @@ describe('Overview: Quality Control Home và Quality Summary dùng dữ liệu t
   });
 
   describe('TopBar', () => {
-    it('menu Overview dẫn tới Quality Control Home và Quality Summary', async () => {
+    it('menu Overview dẫn tới Trang chủ Kiểm soát chất lượng và Tóm tắt chất lượng', async () => {
       const { authApi } = setupMockEnv();
       await authApi.signIn('admin');
       renderWithProviders(<TopBar activeKey="overview" />);
-      fireEvent.click(screen.getByRole('button', { name: 'Overview' }));
-      expect(screen.getByRole('menuitem', { name: /Quality Control Home/ }).getAttribute('href')).toBe('/');
-      expect(screen.getByRole('menuitem', { name: /Quality Summary/ }).getAttribute('href')).toBe('/?view=summary');
+      fireEvent.click(screen.getByRole('button', { name: 'Tổng quan' }));
+      expect(screen.getByRole('menuitem', { name: /Trang chủ Kiểm soát chất lượng/ }).getAttribute('href')).toBe('/');
+      expect(screen.getByRole('menuitem', { name: /Tóm tắt chất lượng/ }).getAttribute('href')).toBe('/?view=summary');
     });
   });
 });

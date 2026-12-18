@@ -1,4 +1,5 @@
 import type { components } from '@/lib/api/contract';
+import type { MessageKey } from '@/lib/i18n';
 import { apiClient, ApiRequestError } from '@/lib/api/client';
 
 export type Snapshot = components['schemas']['Snapshot'];
@@ -127,9 +128,11 @@ export async function retryRun(id: number, engine: RetryEngine) {
   return unwrap(await apiClient.POST('/api/runs/{id}/retry-failed/', { params: { path: { id } }, body: { engine } }));
 }
 
-export const runStatusLabel: Record<Run['status'], string> = {
-  queued: 'Queued', running: 'Running', completed: 'Completed', partial: 'Partial', failed: 'Failed', cancelled: 'Cancelled',
+export const runStatusLabel: Record<Run['status'], MessageKey> = {
+  queued: 'common.status.run.queued', running: 'common.status.run.running', completed: 'common.status.run.completed',
+  partial: 'common.status.run.partial', failed: 'common.status.run.failed', cancelled: 'common.status.run.cancelled',
 };
-export const engineStatusLabel: Record<LedgerEntry['status'], string> = {
-  running: 'Running', checked: 'Checked', partial: 'Partial', failed: 'Failed', not_checked: 'Not checked',
+export const engineStatusLabel: Record<LedgerEntry['status'], MessageKey> = {
+  running: 'common.status.run.running', checked: 'common.status.engine.checked', partial: 'common.status.run.partial',
+  failed: 'common.status.run.failed', not_checked: 'common.status.engine.notChecked',
 };

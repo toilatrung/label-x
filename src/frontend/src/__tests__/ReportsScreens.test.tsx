@@ -106,21 +106,21 @@ function setupGate(username: string, options: { gateFailsOnce?: boolean; release
 
 const reportUi = <><QualityReportHeader /><QualityReportBody /></>;
 
-describe('Quality Report on GET /api/runs/{id}/report/', () => {
+describe('Báo cáo chất lượng on GET /api/runs/{id}/report/', () => {
   it('renders real scope, KPI and issue families without design sample figures', async () => {
     const { calls } = await setup('qalead', reportUi);
     expect(await screen.findByText('588')).toBeTruthy();
     expect(await screen.findByText('2 task · 3 job')).toBeTruthy();
     const metric = (label: string) => screen.getByText(label).closest('.lx-metric')!.textContent;
     await waitFor(() => expect(metric('Coverage')).toContain('Ngưỡng yêu cầu 100%'));
-    expect(metric('Coverage')).toContain('66.2%');
+    expect(metric('Coverage')).toContain('66,2%');
     expect(metric('Lỗi đã xác nhận chưa đóng')).toContain('3Trong đó 0 nghiêm trọng'); // confirmed 2 + fix_pending 1
-    expect(metric('Rework hoàn thành')).toContain('100.0%');
+    expect(metric('Rework hoàn thành')).toContain('100,0%');
     expect(screen.getByText('Sai nhãn').closest('.lx-bar')!.textContent).toContain('6');
     expect(screen.getByText('Thiếu object').closest('.lx-bar')!.textContent).toContain('3');
-    expect(await screen.findByText(/Urban · Quality Control Run/)).toBeTruthy();
-    expect(screen.getByText('Release blocked')).toBeTruthy();
-    expect(screen.getByText(/Coverage đã loại khỏi mẫu số/).textContent).toContain('not_applicable 12');
+    expect(await screen.findByText(/Urban · Run kiểm soát chất lượng/)).toBeTruthy();
+    expect(screen.getByText('Phát hành bị chặn')).toBeTruthy();
+    expect(screen.getByText(/Độ phủ đã loại khỏi mẫu số/).textContent).toContain('not_applicable 12');
     for (const fake of ['12,500', '92.4%', '#QC-091', 'car → truck', 'Dữ liệu minh họa']) expect(screen.queryByText(fake)).toBeNull();
     expect(calls.some((r) => new URL(r.url).pathname === '/api/runs/107/report/')).toBe(true);
     // Chỉ vùng cặp nhãn bị nhầm chưa có dữ liệu; không phủ cả trang.
@@ -182,15 +182,15 @@ describe('Quality Report on GET /api/runs/{id}/report/', () => {
   });
 });
 
-describe('Quality Gate on GET /api/runs/{id}/gate/', () => {
+describe('Cổng chất lượng on GET /api/runs/{id}/gate/', () => {
   it('renders the server conditions, overall badge and source run reason', async () => {
     const { calls } = await setupGate('qalead');
-    expect(await screen.findByText('66.2%')).toBeTruthy();
+    expect(await screen.findByText('66,2%')).toBeTruthy();
     expect(screen.getAllByRole('row')).toHaveLength(6);
     expect(screen.getByText('2 đạt · 1 chưa đạt · 2 chưa kiểm tra')).toBeTruthy();
-    expect(screen.getByText('Blocked')).toBeTruthy();
+    expect(screen.getByText('Bị chặn')).toBeTruthy();
     expect(screen.getByText(/Gate tính theo run/).textContent).toContain('Chưa có run cuối đủ điều kiện');
-    expect(screen.getAllByText('Not checked')).toHaveLength(2);
+    expect(screen.getAllByText('Chưa kiểm tra')).toHaveLength(2);
     expect(screen.queryByText('Toàn vẹn phiên bản')).toBeNull();
     expect((screen.getByRole('button', { name: 'Phê duyệt phát hành' }) as HTMLButtonElement).disabled).toBe(true);
     expect(await screen.findByText(/Server chưa có release chờ duyệt cho run này/)).toBeTruthy();
@@ -199,7 +199,7 @@ describe('Quality Gate on GET /api/runs/{id}/gate/', () => {
 
   it('sends a real waiver request with idempotency key and only offers waivable conditions', async () => {
     const { calls } = await setupGate('qalead');
-    await screen.findByText('66.2%');
+    await screen.findByText('66,2%');
     const select = screen.getByLabelText('Điều kiện') as HTMLSelectElement;
     expect([...select.options].map((o) => o.value)).toEqual(['coverage', 'agreement']);
     const send = screen.getByRole('button', { name: 'Gửi xin waiver' }) as HTMLButtonElement;
@@ -217,7 +217,7 @@ describe('Quality Gate on GET /api/runs/{id}/gate/', () => {
 
   it('surfaces the server rule when the approver is the requester', async () => {
     await setupGate('qalead');
-    await screen.findByText('66.2%');
+    await screen.findByText('66,2%');
     fireEvent.change(screen.getByLabelText('Mã waiver'), { target: { value: '1' } });
     fireEvent.change(screen.getByLabelText('Lý do quyết định (bắt buộc)'), { target: { value: 'ok' } });
     fireEvent.click(screen.getByRole('button', { name: 'Duyệt waiver' }));
@@ -227,7 +227,7 @@ describe('Quality Gate on GET /api/runs/{id}/gate/', () => {
 
   it('hides waiver approval for reviewers (contract: qa_lead only)', async () => {
     await setupGate('reviewer');
-    await screen.findByText('66.2%');
+    await screen.findByText('66,2%');
     expect(screen.queryByRole('button', { name: 'Duyệt waiver' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Gửi xin waiver' })).toBeTruthy();
   });
@@ -237,12 +237,12 @@ describe('Quality Gate on GET /api/runs/{id}/gate/', () => {
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toContain('Máy chủ gặp lỗi');
     fireEvent.click(within(alert).getByRole('button', { name: 'Thử lại' }));
-    await waitFor(() => expect(screen.getByText('66.2%')).toBeTruthy());
+    await waitFor(() => expect(screen.getByText('66,2%')).toBeTruthy());
   });
 
   it('approves the run release through POST /api/releases/{id}/approve/ and surfaces the server rule', async () => {
     const { calls } = await setupGate('admin', { releaseId: 5 });
-    await screen.findByText('66.2%');
+    await screen.findByText('66,2%');
     const approve = await screen.findByRole('button', { name: 'Phê duyệt phát hành' }) as HTMLButtonElement;
     await waitFor(() => expect(approve.disabled).toBe(false));
     fireEvent.change(screen.getByLabelText(/Ghi chú phê duyệt release/), { target: { value: 'ok' } });
@@ -261,7 +261,7 @@ describe('Quality Gate on GET /api/runs/{id}/gate/', () => {
   });
 });
 
-describe('Release History on GET /api/releases/', () => {
+describe('Lịch sử phát hành on GET /api/releases/', () => {
   it('shows the real empty state', async () => {
     await setup('qalead', <ReleaseHistoryBody />, (_r, path) => (path === '/api/releases/' ? Response.json({ next: null, previous: null, results: [] }) : undefined));
     expect(await screen.findByText('Chưa có release nào trên server.')).toBeTruthy();
@@ -278,7 +278,7 @@ describe('Release History on GET /api/releases/', () => {
     });
     const row = (await screen.findByText('urban-2026-10')).closest('tr')!;
     expect(row.textContent).toContain('#QC-107');
-    expect(row.textContent).toContain('Blocked');
+    expect(row.textContent).toContain('Bị chặn');
     expect(await screen.findByText('abc123checksum')).toBeTruthy();
     expect(screen.getByText('Manifest · urban-2026-10')).toBeTruthy();
     expect(calls.some((r) => new URL(r.url).pathname === '/api/releases/5/manifest/')).toBe(true);

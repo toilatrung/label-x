@@ -14,8 +14,10 @@ import { getCurrentLease } from '@/lib/review/api';
 import { errorMessage } from '@/lib/api/errors';
 import { ReviewWorkspaceEmpty } from '@/components/review/ReviewWorkspaceEmpty';
 import { ReviewDatasetPicker } from '@/components/review/ReviewDatasetPicker';
+import { useT } from '@/lib/i18n';
 
 function ResumeInspection() {
+  const t = useT();
   const { session, datasetId } = useAuth();
   const current = useQuery({
     queryKey: ['review-current-lease', session?.user.id, datasetId],
@@ -28,13 +30,14 @@ function ResumeInspection() {
     refetchOnReconnect: false,
   });
   if (!datasetId) return <AppShell activeKey="review" flowStep={2}><ReviewDatasetPicker /></AppShell>;
-  if (current.isPending || current.isFetching) return <div role="status">Đang khôi phục frame đang kiểm tra…</div>;
-  if (current.isError) return <div role="alert">{errorMessage(current.error)} <button type="button" onClick={() => current.refetch()}>Thử lại</button></div>;
+  if (current.isPending || current.isFetching) return <div role="status">{t('review.workspace.page.resuming')}</div>;
+  if (current.isError) return <div role="alert">{errorMessage(current.error)} <button type="button" onClick={() => current.refetch()}>{t('review.workspace.page.retry')}</button></div>;
   if (!current.data) return <AppShell activeKey="review" flowStep={2}><ReviewWorkspaceEmpty /></AppShell>;
   return <ReviewCenter key={`${session?.user.id}:${datasetId}:${current.data.lease.id}`} resumeWorkspace initialGrant={current.data} />;
 }
 
 function ReviewWorkspaceContent() {
+  const t = useT();
   const searchParams = useSearchParams();
   const { session } = useAuth();
 
@@ -57,17 +60,17 @@ function ReviewWorkspaceContent() {
   const pageHeaderNode = (
     <div className="lx-head">
       <div className="lx-head__text">
-        <h1 className="lx-h1">Review Workspace</h1>
+        <h1 className="lx-h1">{t('review.workspace.page.title')}</h1>
         <p className="lx-lead">
-          Đối chiếu annotation với bằng chứng và hướng dẫn, sau đó ra quyết định. Trợ lý chỉ cung cấp bằng chứng; quyết định cuối cùng luôn thuộc về người review.
+          {t('review.workspace.page.lead')}
         </p>
       </div>
       <div className="lx-actions">
         <span className="lx-hint">
-          {frameId ? `Frame #${frameId} · ` : ''}{session?.user?.display_name || 'Reviewer'}
+          {frameId ? `Frame #${frameId} · ` : ''}{session?.user?.display_name || t('review.workspace.page.reviewer')}
         </span>
         <Link href="/review" className="lx-btn">
-          Về hàng đợi
+          {t('review.workspace.page.backToQueue')}
         </Link>
       </div>
     </div>
@@ -83,16 +86,17 @@ function ReviewWorkspaceContent() {
 }
 
 export default function ReviewWorkspacePage() {
+  const t = useT();
   return (
     <AuthGuard
       permissionCheck={canAccessReview}
       requiresIdentity
-      requiredPermissionName="Reviewer / QA Lead / Super Admin, có liên kết CVAT"
+      requiredPermissionName={t('review.workspace.page.permission')}
     >
       <Suspense
         fallback={
           <div className="lx-card lx-card__body lx-ws__empty">
-            Đang tải Review Workspace...
+            {t('review.workspace.page.loading')}
           </div>
         }
       >

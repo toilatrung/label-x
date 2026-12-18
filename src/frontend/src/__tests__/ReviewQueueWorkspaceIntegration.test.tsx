@@ -7,6 +7,7 @@ import ReviewPage from '@/app/review/page';
 import ReviewWorkspacePage from '@/app/review/workspace/page';
 import { installMockAuthApi } from './helpers/mock-api';
 import type { RankedFrame, LeaseGrant, Run } from '@/lib/review/types';
+import { formatDateTimeFor } from '@/lib/i18n/formatters';
 
 const { push, replace, searchParamsState } = vi.hoisted(() => {
   const state = { current: 'run=12' };
@@ -225,7 +226,7 @@ describe('T-037 ReviewQueue & ReviewWorkspace Integration', () => {
 
     // ReviewWorkspace rendered inside AppShell
     await waitFor(() => {
-      expect(screen.getByRole('region', { name: /Không gian kiểm tra Review Workspace/i })).toBeInTheDocument();
+      expect(screen.getByRole('region', { name: /Không gian kiểm tra review/i })).toBeInTheDocument();
       expect(screen.getByText(/Quy tắc phát hiện thiếu nhãn/i)).toBeInTheDocument();
     });
 
@@ -258,7 +259,7 @@ describe('T-037 ReviewQueue & ReviewWorkspace Integration', () => {
     fireEvent.click(screen.getByRole('button', { name: /Vào kiểm tra frame \(Workspace\)/i }));
 
     await waitFor(() => {
-      expect(screen.getByRole('region', { name: /Không gian kiểm tra Review Workspace/i })).toBeInTheDocument();
+      expect(screen.getByRole('region', { name: /Không gian kiểm tra review/i })).toBeInTheDocument();
     });
 
     // Submit new run input
@@ -268,7 +269,7 @@ describe('T-037 ReviewQueue & ReviewWorkspace Integration', () => {
 
     // Workspace is immediately removed
     await waitFor(() => {
-      expect(screen.queryByRole('region', { name: /Không gian kiểm tra Review Workspace/i })).not.toBeInTheDocument();
+      expect(screen.queryByRole('region', { name: /Không gian kiểm tra review/i })).not.toBeInTheDocument();
     });
   });
 
@@ -427,7 +428,7 @@ describe('T-037 ReviewQueue & ReviewWorkspace Integration', () => {
     fireEvent.click(screen.getByRole('button', { name: /Vào kiểm tra frame \(Workspace\)/i }));
 
     await waitFor(() => {
-      expect(screen.getByRole('region', { name: /Không gian kiểm tra Review Workspace/i })).toBeInTheDocument();
+      expect(screen.getByRole('region', { name: /Không gian kiểm tra review/i })).toBeInTheDocument();
     });
 
     // Trigger renewal inside Workspace which returns 409
@@ -473,7 +474,7 @@ describe('T-037 ReviewQueue & ReviewWorkspace Integration', () => {
     fireEvent.click(screen.getByRole('button', { name: /Vào kiểm tra frame \(Workspace\)/i }));
 
     await waitFor(() => {
-      expect(screen.getByRole('region', { name: /Không gian kiểm tra Review Workspace/i })).toBeInTheDocument();
+      expect(screen.getByRole('region', { name: /Không gian kiểm tra review/i })).toBeInTheDocument();
     });
 
     // Renew lease inside Workspace
@@ -490,7 +491,7 @@ describe('T-037 ReviewQueue & ReviewWorkspace Integration', () => {
 
     // Back in Queue: active lease card displays the updated expiration
     await waitFor(() => {
-      expect(screen.getByText(renewedExpiry.toLocaleString())).toBeInTheDocument();
+      expect(screen.getByText(formatDateTimeFor('vi', renewedExpiry))).toBeInTheDocument();
     });
   });
 

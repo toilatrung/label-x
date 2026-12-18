@@ -5,6 +5,7 @@ import { apiClient } from '@/lib/api/client';
 import { readErrorDetail } from '@/lib/api/errors';
 import type { components } from '@/lib/api/contract';
 import { generateCanonicalUUID } from './ReviewDecisionForm';
+import { useT } from '@/lib/i18n';
 
 type Issue = components['schemas']['Issue'];
 type IssueFamily = components['schemas']['IssueFamily'];
@@ -38,6 +39,7 @@ export function ReviewManualIssueModal({
   onCreated,
   onLeaseConflict,
 }: ReviewManualIssueModalProps) {
+  const t = useT();
   const [family, setFamily] = useState<IssueFamily>('E2');
   const [description, setDescription] = useState<string>('');
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
@@ -75,40 +77,40 @@ export function ReviewManualIssueModal({
 
   const validateManualInput = (): string | null => {
     if (isLeaseExpired) {
-      return 'Lease đã hết hạn hoặc không có quyền ghi. Không thể tạo issue thủ công.';
+      return t('review.manualIssue.leaseExpired');
     }
 
     if (!hasPolicy || !trimmedPolicy) {
-      return 'Chưa có phiên bản chính sách neo đã duyệt. Không thể tạo issue thủ công.';
+      return t('review.manualIssue.noPolicy');
     }
 
     if (description.trim().length > 2000) {
-      return 'Mô tả chi tiết không được vượt quá 2000 ký tự.';
+      return t('review.manualIssue.descriptionTooLong');
     }
 
     if (anchorKind === 'manual_object') {
       if (!selectedObject) {
-        return 'Vui lòng chọn đối tượng trước khi tạo issue đối tượng.';
+        return t('review.manualIssue.selectObject');
       }
       if (selectedObject.namespace !== 'cvat_shape') {
-        return 'Chỉ đối tượng cvat_shape từ khung hình mới hợp lệ làm neo manual_object.';
+        return t('review.manualIssue.onlyCvatShape');
       }
     }
 
     if (anchorKind === 'manual_region') {
       if (!drawnRegion) {
-        return 'Vui lòng vẽ vùng lỗi trên khung hình trước khi tạo issue vùng.';
+        return t('review.manualIssue.drawRegion');
       }
       const { x1, y1, x2, y2 } = drawnRegion;
       if (!Number.isFinite(x1) || !Number.isFinite(y1) || !Number.isFinite(x2) || !Number.isFinite(y2)) {
-        return 'Tọa độ vùng vẽ không hợp lệ (không phải số hữu hạn).';
+        return t('review.manualIssue.regionNotFinite');
       }
       if (x2 <= x1 || y2 <= y1) {
-        return 'Kích thước vùng vẽ không hợp lệ.';
+        return t('review.manualIssue.regionBadSize');
       }
       if (frameWidth && frameHeight) {
         if (x1 < 0 || y1 < 0 || x2 > frameWidth || y2 > frameHeight) {
-          return 'Vùng vẽ vượt ra ngoài giới hạn kích thước khung hình.';
+          return t('review.manualIssue.regionOutOfBounds');
         }
       }
     }
@@ -135,7 +137,7 @@ export function ReviewManualIssueModal({
       try {
         idempotencyKey = generateCanonicalUUID();
       } catch (err: unknown) {
-        setErrorMsg(err instanceof Error ? err.message : 'Không thể sinh canonical UUID cho Idempotency-Key.');
+        setErrorMsg(err instanceof Error ? err.message : t('review.manualIssue.uuidFailed'));
         setIsSubmitting(false);
         return;
       }
@@ -182,34 +184,34 @@ export function ReviewManualIssueModal({
         const detail = readErrorDetail(error);
         if (detail?.code === 'LEASE_CONFLICT') {
           onLeaseConflict?.();
-          setErrorMsg('Xung đột lease (409 LEASE_CONFLICT): Quyền giữ frame đã hết hạn hoặc thuộc người khác.');
+          setErrorMsg(t('review.manualIssue.leaseConflict'));
         } else if (detail?.code === 'ISSUE_EXISTS') {
-          setErrorMsg(`(409 ISSUE_EXISTS) ${detail?.message || 'Issue đã tồn tại trên khung hình.'}`);
+          setErrorMsg(t('review.manualIssue.issueExists', { message: detail?.message || t('review.manualIssue.issueExistsDefault') }));
         } else if (detail?.code === 'IDEMPOTENCY_KEY_REUSED') {
-          setErrorMsg(detail?.message || 'Khóa Idempotency-Key đã được tái sử dụng (409 IDEMPOTENCY_KEY_REUSED).');
+          setErrorMsg(detail?.message || t('review.manualIssue.keyReused'));
         } else if (detail?.code === 'INVALID_TRANSITION') {
-          setErrorMsg(detail?.message || 'Chuyển đổi trạng thái không hợp lệ (409 INVALID_TRANSITION).');
+          setErrorMsg(detail?.message || t('review.manualIssue.invalidTransition'));
         } else {
-          setErrorMsg(detail?.message || 'Xung đột khi tạo issue (409 Conflict).');
+          setErrorMsg(detail?.message || t('review.manualIssue.conflict'));
         }
         return;
       }
 
       if (response.status === 400) {
         const detail = readErrorDetail(error);
-        setErrorMsg(detail?.message || 'Dữ liệu không hợp lệ (400 VALIDATION_ERROR).');
+        setErrorMsg(detail?.message || t('review.manualIssue.badRequest'));
         return;
       }
 
       if (response.status === 403) {
         const detail = readErrorDetail(error);
-        setErrorMsg(detail?.message || 'Không có quyền tạo issue thủ công (403 Forbidden).');
+        setErrorMsg(detail?.message || t('review.manualIssue.forbidden'));
         return;
       }
 
       if (response.status === 422 || error || !data) {
         const detail = readErrorDetail(error);
-        setErrorMsg(detail?.message || 'Không thỏa mãn quy tắc nghiệp vụ khi tạo issue thủ công (422).');
+        setErrorMsg(detail?.message || t('review.manualIssue.unprocessable'));
         return;
       }
 
@@ -225,7 +227,7 @@ export function ReviewManualIssueModal({
         contextRef.current.frameId === targetFrameId &&
         contextRef.current.leaseId === targetLeaseId
       ) {
-        setErrorMsg('Lỗi kết nối mạng khi gửi yêu cầu tạo issue.');
+        setErrorMsg(t('review.manualIssue.networkError'));
       }
     } finally {
       if (
@@ -265,13 +267,13 @@ export function ReviewManualIssueModal({
         aria-labelledby="manual-issue-title"
       >
         <h2 id="manual-issue-title" className="lx-h2" style={{ marginBottom: '12px' }}>
-          Tạo issue thủ công ({anchorKind === 'manual_object' ? 'theo đối tượng' : 'theo vùng vẽ'})
+          {anchorKind === 'manual_object' ? t('review.manualIssue.titleObject') : t('review.manualIssue.titleRegion')}
         </h2>
 
         {!hasPolicy && (
           <div className="lx-callout lx-callout--warning" role="alert" style={{ marginBottom: '12px', padding: '8px 12px' }}>
             <span className="lx-callout__text">
-              Thiếu phiên bản chính sách neo đã duyệt. Quyền tạo issue thủ công tạm khoá.
+              {t('review.manualIssue.policyMissing')}
             </span>
           </div>
         )}
@@ -284,17 +286,17 @@ export function ReviewManualIssueModal({
 
         <form onSubmit={handleSubmit} className="lx-stack" style={{ gap: '14px' }}>
           <div className="lx-field">
-            <span className="lx-label">Loại neo</span>
+            <span className="lx-label">{t('review.manualIssue.anchorType')}</span>
             <span className="lx-tag lx-tag--ro">
               {anchorKind === 'manual_object'
-                ? `Đối tượng: ${selectedObject?.namespace}:${selectedObject?.id}`
-                : `Vùng vẽ: (${drawnRegion?.x1}, ${drawnRegion?.y1}) → (${drawnRegion?.x2}, ${drawnRegion?.y2})`}
+                ? t('review.manualIssue.anchorObject', { namespace: selectedObject?.namespace, id: selectedObject?.id })
+                : t('review.manualIssue.anchorRegion', { x1: drawnRegion?.x1, y1: drawnRegion?.y1, x2: drawnRegion?.x2, y2: drawnRegion?.y2 })}
             </span>
           </div>
 
           <div className="lx-field">
             <label className="lx-label" htmlFor="manual-family">
-              Nhóm lỗi (Issue Family)
+              {t('review.manualIssue.familyLabel')}
             </label>
             <select
               id="manual-family"
@@ -303,16 +305,16 @@ export function ReviewManualIssueModal({
               onChange={(e) => setFamily(e.target.value as IssueFamily)}
               disabled={isSubmitting || !hasPolicy || isLeaseExpired}
             >
-              <option value="E1">E1 · Thiếu box</option>
-              <option value="E2">E2 · Sai lớp</option>
-              <option value="E3">E3 · Trùng box</option>
-              <option value="structural">Cảnh báo cấu trúc</option>
+              <option value="E1">{t('review.manualIssue.familyE1')}</option>
+              <option value="E2">{t('review.manualIssue.familyE2')}</option>
+              <option value="E3">{t('review.manualIssue.familyE3')}</option>
+              <option value="structural">{t('review.manualIssue.familyStructural')}</option>
             </select>
           </div>
 
           <div className="lx-field">
             <label className="lx-label" htmlFor="manual-desc">
-              Mô tả chi tiết (Tối đa 2000 ký tự)
+              {t('review.manualIssue.descriptionLabel')}
             </label>
             <textarea
               id="manual-desc"
@@ -320,11 +322,11 @@ export function ReviewManualIssueModal({
               maxLength={2000}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="Nhập mô tả nghi vấn lỗi do reviewer phát hiện..."
+              placeholder={t('review.manualIssue.descriptionPlaceholder')}
               disabled={isSubmitting || !hasPolicy || isLeaseExpired}
             />
             <span className="lx-hint" style={{ textAlign: 'right', fontSize: '11px' }}>
-              {description.length} / 2000 ký tự
+              {t('review.manualIssue.charCount', { count: description.length })}
             </span>
           </div>
 
@@ -335,14 +337,14 @@ export function ReviewManualIssueModal({
               onClick={onClose}
               disabled={isSubmitting}
             >
-              Hủy
+              {t('review.manualIssue.cancel')}
             </button>
             <button
               type="submit"
               className="lx-btn lx-btn--primary"
               disabled={isSubmitting || !hasPolicy || isLeaseExpired}
             >
-              {isSubmitting ? 'Đang tạo...' : 'Tạo issue'}
+              {isSubmitting ? t('review.manualIssue.creating') : t('review.manualIssue.create')}
             </button>
           </div>
         </form>

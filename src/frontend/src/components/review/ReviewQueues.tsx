@@ -29,47 +29,49 @@ import { CvatJobsPanel } from './CvatJobsPanel';
 import { Icon } from '@/components/ui/Icon';
 import { readInspectionSession, writeInspectionSession } from '@/lib/review/inspection-session';
 import { ApiRequestError, errorMessage } from '@/lib/api/errors';
+import { useI18n, type MessageKey, type TFunction } from '@/lib/i18n';
 
 /** Bộ lọc gửi lên GET /api/runs/{id}/ranking/: family/origin/review_state + q, priority (MBE-02). */
 type QueueFilters = ReviewQueueFilters & { q?: string; priority?: RankingPriority };
 
-const FAMILY_LABELS: Record<IssueFamily, string> = {
-  E1: 'Thiếu nhãn',
-  E2: 'Sai lớp',
-  E3: 'Nhãn trùng',
-  structural: 'Cấu trúc',
+const FAMILY_LABELS: Record<IssueFamily, MessageKey> = {
+  E1: 'review.queues.family.E1',
+  E2: 'review.queues.family.E2',
+  E3: 'review.queues.family.E3',
+  structural: 'review.queues.family.structural',
 };
 
-const PRIORITY_LABELS: Record<RankingPriority, string> = {
-  suspected: 'Có nghi vấn tính điểm',
-  unassessed: 'Chưa đánh giá đầy đủ',
-  no_suspicions: 'Chưa ghi nhận nghi vấn tính điểm',
+const PRIORITY_LABELS: Record<RankingPriority, MessageKey> = {
+  suspected: 'review.queues.priority.suspected',
+  unassessed: 'review.queues.priority.unassessed',
+  no_suspicions: 'review.queues.priority.no_suspicions',
 };
 
-const REVIEW_STATE_LABELS: Record<FrameReviewState, string> = {
-  unreviewed: 'Chưa review',
-  in_review: 'Đang review',
-  incomplete: 'Đang dở',
-  reviewed: 'Đã review',
-  awaiting_followup: 'Chờ theo dõi',
-  completed: 'Hoàn tất',
+const REVIEW_STATE_LABELS: Record<FrameReviewState, MessageKey> = {
+  unreviewed: 'review.queues.state.unreviewed',
+  in_review: 'review.queues.state.in_review',
+  incomplete: 'review.queues.state.incomplete',
+  reviewed: 'review.queues.state.reviewed',
+  awaiting_followup: 'review.queues.state.awaiting_followup',
+  completed: 'review.queues.state.completed',
 };
 
 type FrameClaim = number | undefined | { frameId: number; previousLeaseId: number };
 const requestedFrameId = (request: FrameClaim) => typeof request === 'object' ? request.frameId : request;
 const SEARCH_DEBOUNCE_MS = 300;
 
-function frameTitle(frame: Pick<RankedFrame, 'frame_key'>) {
-  return `Task #${frame.frame_key.cvat_task_id} • Frame #${frame.frame_key.frame_number}`;
+function frameTitle(frame: Pick<RankedFrame, 'frame_key'>, t: TFunction) {
+  return t('review.queues.frameTitle', { task: frame.frame_key.cvat_task_id, frame: frame.frame_key.frame_number });
 }
 
 /** Ảnh thu nhỏ từ thumbnail_url (URL ký sẵn của kho ảnh); thiếu hoặc lỗi tải thì hiện ô trống. */
 function RankedFrameThumb({ frame }: { frame: RankedFrame }) {
+  const { t } = useI18n();
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
   const url = frame.thumbnail_url;
   if (!url || failedUrl === url) {
     return (
-      <span className="lx-review-thumb lx-review-thumb--empty" role="img" aria-label={`Không có ảnh thu nhỏ cho ${frameTitle(frame)}`}>
+      <span className="lx-review-thumb lx-review-thumb--empty" role="img" aria-label={t('review.queues.thumb.none', { title: frameTitle(frame, t) })}>
         <Icon name="image" className="lx-review-icon" />
       </span>
     );
@@ -78,7 +80,7 @@ function RankedFrameThumb({ frame }: { frame: RankedFrame }) {
     <span className="lx-review-thumb">
       {/* URL ký sẵn từ kho ảnh, đổi theo phiên: không qua tối ưu ảnh của next/image */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={url} alt={`Ảnh thu nhỏ ${frameTitle(frame)}`} width={203} height={92} loading="lazy" onError={() => setFailedUrl(url)} />
+      <img src={url} alt={t('review.queues.thumb.alt', { title: frameTitle(frame, t) })} width={203} height={92} loading="lazy" onError={() => setFailedUrl(url)} />
     </span>
   );
 }
@@ -96,6 +98,7 @@ export interface ReviewQueuesProps {
 }
 
 export function ReviewQueues({ onWorkspaceStateChange, resumeWorkspace = false, initialGrant }: ReviewQueuesProps = {}) {
+  const { t, formatDateTime, formatTime } = useI18n();
   const { datasetId, session } = useAuth();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -455,9 +458,11 @@ export function ReviewQueues({ onWorkspaceStateChange, resumeWorkspace = false, 
           return;
         }
         setClaimNotice(
-          `Bạn đang giữ ${frameTitle(grant.frame)} (Frame ID ${grant.frame.id}${
-            grant.frame.run_id !== context.targetRunId ? `, Run #${grant.frame.run_id}` : ''
-          }). Hoàn tất frame đó trước khi nhận frame khác.`
+          t('review.queues.claim.holding', {
+            title: frameTitle(grant.frame, t),
+            id: grant.frame.id,
+            runSuffix: grant.frame.run_id !== context.targetRunId ? t('review.queues.claim.runSuffix', { run: grant.frame.run_id }) : '',
+          })
         );
         return;
       }
@@ -489,9 +494,9 @@ export function ReviewQueues({ onWorkspaceStateChange, resumeWorkspace = false, 
         }
         setClaimError({
           message: typeof _variables === 'object' && err.status === 409
-            ? (err.detail?.message || 'Không chuyển được frame. Vui lòng tải lại hàng đợi.')
+            ? (err.detail?.message || t('review.queues.err.handoff'))
             : err.detail?.code === 'IDENTITY_MAPPING_MISSING'
-            ? 'Chưa đủ định danh CVAT đã xác minh của reviewer hoặc người gán nhãn. Kiểm tra người được giao job CVAT và liên kết định danh. Nếu snapshot thiếu người gán nhãn, cần tạo snapshot và run mới sau khi cập nhật.'
+            ? t('review.queues.err.identity')
             : err.message,
           code: err.detail?.code,
           handoff: typeof _variables === 'object',
@@ -526,9 +531,7 @@ export function ReviewQueues({ onWorkspaceStateChange, resumeWorkspace = false, 
         return;
       }
       setActiveGrant((prev) => (prev ? { ...prev, lease } : null));
-      setRenewMessage(
-        `Đã gia hạn lease thành công đến ${new Date(lease.expires_at).toLocaleTimeString()}`
-      );
+      setRenewMessage(t('review.queues.renew.success', { time: formatTime(lease.expires_at) }));
     },
     onError: (err: unknown, _variables, context) => {
       // Discard if context switched while mutation was pending
@@ -637,14 +640,14 @@ export function ReviewQueues({ onWorkspaceStateChange, resumeWorkspace = false, 
           <form onSubmit={handleRunSubmit} className="lx-review-controls__run">
             <div className="lx-field">
               <label htmlFor="review-run-id" className="lx-label">
-                Mã Quality Control Run
+                {t('review.queues.run.idLabel')}
               </label>
               <input
                 id="review-run-id"
                 className="lx-input"
                 type="number"
                 min={1}
-                placeholder="Nhập mã (ví dụ 12)"
+                placeholder={t('review.queues.run.idPlaceholder')}
                 value={runInput}
                 onChange={(e) => setRunInput(e.target.value)}
               />
@@ -654,7 +657,7 @@ export function ReviewQueues({ onWorkspaceStateChange, resumeWorkspace = false, 
               className="lx-btn lx-btn--primary"
               disabled={!runInput || Number(runInput) <= 0}
             >
-              Tải hàng đợi
+              {t('review.queues.run.load')}
             </button>
           </form>
         </div>
@@ -663,7 +666,7 @@ export function ReviewQueues({ onWorkspaceStateChange, resumeWorkspace = false, 
         {!datasetId && (
           <div role="status" className="lx-callout lx-callout--info">
             <div className="lx-callout__text">
-              Chọn Dataset để xem hàng đợi kiểm tra.
+              {t('review.queues.notice.selectDataset')}
             </div>
           </div>
         )}
@@ -671,7 +674,7 @@ export function ReviewQueues({ onWorkspaceStateChange, resumeWorkspace = false, 
         {datasetId && !effectiveRunId && (
           <div role="status" className="lx-callout lx-callout--info">
             <div className="lx-callout__text">
-              Nhập mã Quality Control Run để tải hàng đợi kiểm tra.
+              {t('review.queues.notice.enterRun')}
             </div>
           </div>
         )}
@@ -679,10 +682,10 @@ export function ReviewQueues({ onWorkspaceStateChange, resumeWorkspace = false, 
         {runQuery.isError && effectiveRunId && (
           <div role="alert" className="lx-callout">
             <div className="lx-callout__text">
-              Không thể tải thông tin Run #{effectiveRunId}: {errorMessage(runQuery.error)}
+              {t('review.queues.run.loadError', { id: effectiveRunId, error: errorMessage(runQuery.error) })}
             </div>
             <button type="button" className="lx-btn lx-btn--sm" onClick={() => runQuery.refetch()}>
-              Thử lại
+              {t('review.queues.retry')}
             </button>
           </div>
         )}
@@ -692,7 +695,7 @@ export function ReviewQueues({ onWorkspaceStateChange, resumeWorkspace = false, 
 
       {runQuery.data?.engines.filter(engine => (engine.failed_units ?? 0) > 0 || engine.status === 'failed' || engine.status === 'partial').map(engine => (
         <div key={engine.engine} role="alert" className="lx-callout lx-callout--warning">
-          Engine {engine.engine} gặp lỗi ({engine.failed_units ?? 0} đơn vị). Phần lỗi được bỏ qua; kết quả còn lại cần được review với dữ liệu chưa đầy đủ.
+          {t('review.queues.engine.failed', { engine: engine.engine, count: engine.failed_units ?? 0 })}
         </div>
       ))}
 
@@ -700,47 +703,44 @@ export function ReviewQueues({ onWorkspaceStateChange, resumeWorkspace = false, 
       {activeGrant && effectiveRunId && !isCompletedInspection && (
         <section
           className={`lx-card ${isLeaseConflict ? 'lx-card--lease-conflict' : 'lx-card--lease'}`}
-          aria-label="Khung ngữ cảnh kiểm tra hiện tại"
+          aria-label={t('review.queues.lease.aria')}
         >
           <div
             className={`lx-card__head ${isLeaseConflict ? 'lx-card__head--lease-conflict' : 'lx-card__head--lease'}`}
           >
             <div className="lx-row">
-              <strong>Phiên kiểm tra đang giữ (Active Lease)</strong>
+              <strong>{t('review.queues.lease.title')}</strong>
               {activeGrant.resumed && (
                 <span className="lx-badge lx-badge--warning">
-                  Khôi phục phiên (Resumed)
+                  {t('review.queues.lease.resumed')}
                 </span>
               )}
               {isLeaseConflict && (
                 <span className="lx-badge lx-badge--danger">
-                  Đã hết hạn / Xung đột
+                  {t('review.queues.lease.conflict')}
                 </span>
               )}
             </div>
-            <span className="lx-mono">Lease #{activeGrant.lease.id}</span>
+            <span className="lx-mono">{t('review.queues.lease.no', { id: activeGrant.lease.id })}</span>
           </div>
           <div className="lx-card__body lx-stack">
             <div className="lx-grid lx-grid--3">
               <div>
-                <span className="lx-subtle">Frame Key:</span>{' '}
-                <strong>
-                  Task #{activeGrant.frame.frame_key.cvat_task_id} • Frame #
-                  {activeGrant.frame.frame_key.frame_number}
-                </strong>
-                <div className="lx-subtle lx-mono">Frame ID: {activeGrant.frame.id}</div>
+                <span className="lx-subtle">{t('review.queues.lease.frameKey')}</span>{' '}
+                <strong>{frameTitle(activeGrant.frame, t)}</strong>
+                <div className="lx-subtle lx-mono">{t('review.queues.lease.frameId', { id: activeGrant.frame.id })}</div>
               </div>
               <div>
-                <span className="lx-subtle">Thời hạn lease:</span>{' '}
+                <span className="lx-subtle">{t('review.queues.lease.expiresAt')}</span>{' '}
                 <strong className="lx-num">
-                  {new Date(activeGrant.lease.expires_at).toLocaleString()}
+                  {formatDateTime(activeGrant.lease.expires_at)}
                 </strong>
                 <div className="lx-subtle">
-                  Người giữ: User #{activeGrant.lease.holder_user_id}
+                  {t('review.queues.lease.holder', { id: activeGrant.lease.holder_user_id })}
                 </div>
               </div>
               <div>
-                <span className="lx-subtle">Trạng thái review:</span>{' '}
+                <span className="lx-subtle">{t('review.queues.lease.reviewState')}</span>{' '}
                 <span className="lx-badge lx-badge--info">
                   {activeGrant.frame.review_state}
                 </span>
@@ -762,7 +762,7 @@ export function ReviewQueues({ onWorkspaceStateChange, resumeWorkspace = false, 
                     rel="noopener noreferrer"
                     className="lx-btn lx-btn--sm"
                   >
-                    Mở frame trên CVAT
+                    {t('review.queues.lease.openCvat')}
                   </a>
                 )}
                 <button
@@ -770,9 +770,9 @@ export function ReviewQueues({ onWorkspaceStateChange, resumeWorkspace = false, 
                   className="lx-btn lx-btn--sm"
                   onClick={() => renewMutation.mutate(activeGrant.lease.id)}
                   disabled={renewMutation.isPending || isLeaseConflict || isWorkspaceOpen}
-                  title={isWorkspaceOpen ? 'Workspace đang tự động quản lý vòng đời lease' : undefined}
+                  title={isWorkspaceOpen ? t('review.queues.lease.renewTip') : undefined}
                 >
-                  {renewMutation.isPending ? 'Đang gia hạn...' : 'Gia hạn lease (Renew)'}
+                  {renewMutation.isPending ? t('review.queues.lease.renewing') : t('review.queues.lease.renew')}
                 </button>
                 {canOpenWorkspace && !isWorkspaceOpen && (
                   <button
@@ -780,7 +780,7 @@ export function ReviewQueues({ onWorkspaceStateChange, resumeWorkspace = false, 
                     className="lx-btn lx-btn--sm lx-btn--primary"
                     onClick={() => setIsWorkspaceOpen(true)}
                   >
-                    Vào kiểm tra frame (Workspace)
+                    {t('review.queues.lease.enterWorkspace')}
                   </button>
                 )}
                 {isLeaseConflict && (
@@ -789,12 +789,12 @@ export function ReviewQueues({ onWorkspaceStateChange, resumeWorkspace = false, 
                     className="lx-btn lx-btn--sm lx-btn--primary"
                     onClick={handleReloadServerState}
                   >
-                    Tải lại từ server
+                    {t('review.queues.lease.reload')}
                   </button>
                 )}
               </div>
               <span className="lx-hint">
-                Lease đã sẵn sàng cho màn kiểm tra.
+                {t('review.queues.lease.ready')}
               </span>
             </div>
           </div>
@@ -803,25 +803,25 @@ export function ReviewQueues({ onWorkspaceStateChange, resumeWorkspace = false, 
 
       {/* Server trả lease đang giữ thay vì frame vừa chọn */}
       {claimNotice && (
-        <div role="status" className="lx-callout lx-callout--info" aria-label="Thông báo frame đang giữ">
+        <div role="status" className="lx-callout lx-callout--info" aria-label={t('review.queues.claim.noticeAria')}>
           <div className="lx-callout__text">{claimNotice}</div>
         </div>
       )}
 
       {/* Claim 204 Status Notification */}
       {claimStatus204 && (
-        <div role="status" className="lx-callout lx-callout--info" aria-label="Thông báo hàng đợi hết frame">
+        <div role="status" className="lx-callout lx-callout--info" aria-label={t('review.queues.claim.emptyAria')}>
           <div className="lx-callout__text">
-            <strong>Hàng đợi không còn frame phù hợp để nhận kiểm tra (204 No Content).</strong>
+            <strong>{t('review.queues.claim.empty')}</strong>
           </div>
         </div>
       )}
 
       {/* Claim Error Notification */}
       {claimError && (
-        <div role="alert" className="lx-callout" aria-label="Lỗi nhận frame">
+        <div role="alert" className="lx-callout" aria-label={t('review.queues.claim.errorAria')}>
           <div className="lx-callout__text">
-            <strong>Không thể nhận frame:</strong> {claimError.message}
+            <strong>{t('review.queues.claim.errorPrefix')}</strong> {claimError.message}
             {claimError.code && (
               <span className="lx-badge lx-badge--danger">
                 {claimError.code}
@@ -831,15 +831,15 @@ export function ReviewQueues({ onWorkspaceStateChange, resumeWorkspace = false, 
               <div className="lx-mt-1">
                 <p className="lx-review-note">
                   {claimError.handoff
-                    ? 'Chưa chuyển frame. Frame hiện tại được giữ nguyên nếu quyền giữ còn hiệu lực; bạn có thể thử lại hoặc tải lại hàng đợi.'
-                    : 'Quyền giữ frame đã hết hạn hoặc thuộc người khác (409 LEASE_CONFLICT). Thao tác với lease cũ đã bị khóa.'}
+                    ? t('review.queues.claim.handoffHint')
+                    : t('review.queues.claim.conflictHint')}
                 </p>
                 <button
                   type="button"
                   className="lx-btn lx-btn--sm"
                   onClick={handleReloadServerState}
                 >
-                  Tải lại từ server
+                  {t('review.queues.lease.reload')}
                 </button>
               </div>
             )}
@@ -849,21 +849,21 @@ export function ReviewQueues({ onWorkspaceStateChange, resumeWorkspace = false, 
 
       {/* Review Workspace inline view or Review Queues Panel */}
       {isWorkspaceOpen && activeGrant && effectiveRunId ? (
-        <section className="lx-stack lx-stack--4" aria-label="Không gian kiểm tra Review Workspace">
+        <section className="lx-stack lx-stack--4" aria-label={t('review.queues.ws.aria')}>
           <div className="lx-row lx-row--between lx-row--center">
             <button
               type="button"
               className="lx-btn"
               onClick={() => setIsWorkspaceOpen(false)}
             >
-              ← Quay lại danh sách hàng đợi
+              {t('review.queues.ws.back')}
             </button>
             <div className="lx-row lx-row--center">
               <span className="lx-badge lx-badge--info">
-                Frame #{activeGrant.frame.id}
+                {t('review.queues.ws.frameBadge', { id: activeGrant.frame.id })}
               </span>
               <span className="lx-mono lx-subtle">
-                {isCompletedInspection ? 'Đã review · Chỉ xem' : `Lease #${activeGrant.lease.id}`}
+                {isCompletedInspection ? t('review.queues.ws.viewOnly') : t('review.queues.lease.no', { id: activeGrant.lease.id })}
               </span>
             </div>
           </div>
@@ -936,38 +936,38 @@ export function ReviewQueues({ onWorkspaceStateChange, resumeWorkspace = false, 
         </section>
       ) : (
         !datasetId || !effectiveRunId ? (
-          <section className="lx-review-queue" aria-label="Danh sách ảnh cần kiểm tra">
-            <div className="lx-card__head"><strong>Ảnh cần kiểm tra</strong></div>
+          <section className="lx-review-queue" aria-label={t('review.queues.list.aria')}>
+            <div className="lx-card__head"><strong>{t('review.queues.list.title')}</strong></div>
             <div className="lx-review-empty">
-              <p>Chưa có hàng đợi để hiển thị. Chọn Dataset và nhập mã Quality Control Run ở trên để tải ảnh cần kiểm tra.</p>
+              <p>{t('review.queues.list.noQueue')}</p>
             </div>
           </section>
         ) : runQuery.isPending ? (
-          <section className="lx-review-queue" aria-label="Danh sách ảnh cần kiểm tra">
-            <div className="lx-card__body lx-muted" role="status">Đang tải Run #{effectiveRunId}...</div>
+          <section className="lx-review-queue" aria-label={t('review.queues.list.aria')}>
+            <div className="lx-card__body lx-muted" role="status">{t('review.queues.list.loadingRun', { id: effectiveRunId })}</div>
           </section>
         ) : runQuery.isSuccess && runInProgress ? (
-          <section className="lx-review-queue" aria-label="Danh sách ảnh cần kiểm tra">
-            <div className="lx-card__head"><strong>Ảnh cần kiểm tra</strong></div>
+          <section className="lx-review-queue" aria-label={t('review.queues.list.aria')}>
+            <div className="lx-card__head"><strong>{t('review.queues.list.title')}</strong></div>
             <div className="lx-card__body lx-stack" role="status">
-              <p>Run #{effectiveRunId} {runQuery.data.status === 'queued' ? 'đang chờ phân tích' : 'đang phân tích'}. Hàng đợi kiểm tra sẽ sẵn sàng sau khi run kết thúc.</p>
-              <p>Trang sẽ tự cập nhật. <Link href={`/analysis/history?run=${effectiveRunId}`}>Xem tiến độ phân tích</Link></p>
+              <p>{t(runQuery.data.status === 'queued' ? 'review.queues.list.runQueued' : 'review.queues.list.runRunning', { id: effectiveRunId })}</p>
+              <p>{t('review.queues.list.autoRefresh')} <Link href={`/analysis/history?run=${effectiveRunId}`}>{t('review.queues.list.viewProgress')}</Link></p>
             </div>
           </section>
         ) : runWithoutRanking ? (
-          <section className="lx-review-queue" aria-label="Danh sách ảnh cần kiểm tra">
+          <section className="lx-review-queue" aria-label={t('review.queues.list.aria')}>
             <div className="lx-card__body lx-stack" role="status">
-              <p>Run #{effectiveRunId} chưa có kết quả để mở hàng đợi Review. Xem trạng thái từng engine để chạy lại hoặc tạo run mới.</p>
-              <Link href={`/analysis/history?run=${effectiveRunId}`}>Xem trạng thái từng engine</Link>
+              <p>{t('review.queues.list.noRanking', { id: effectiveRunId })}</p>
+              <Link href={`/analysis/history?run=${effectiveRunId}`}>{t('review.queues.list.viewEngines')}</Link>
             </div>
           </section>
         ) : runQuery.isSuccess && (
-          <section className="lx-card" aria-label="Hàng đợi kiểm duyệt">
+          <section className="lx-card" aria-label={t('review.queues.queue.aria')}>
           {/* Queue Selection Tabs: số đếm lấy từ GET /api/queues/{name}/ */}
-          <div className="lx-tabs" role="tablist" aria-label="Các hàng đợi kiểm tra">
+          <div className="lx-tabs" role="tablist" aria-label={t('review.queues.tabs.aria')}>
             {([
-              ['risk', 'Hàng đợi rủi ro (Risk Queue)', riskSummaryQuery],
-              ['random', 'Kiểm định ngẫu nhiên (Random Audit)', randomSummaryQuery],
+              ['risk', 'review.queues.tab.risk', riskSummaryQuery],
+              ['random', 'review.queues.tab.random', randomSummaryQuery],
             ] as const).map(([queue, label, summary]) => (
               <button
                 key={queue}
@@ -977,79 +977,79 @@ export function ReviewQueues({ onWorkspaceStateChange, resumeWorkspace = false, 
                 onClick={() => handleQueueChange(queue)}
                 aria-selected={activeQueue === queue}
               >
-                <span>{label}</span>
+                <span>{t(label)}</span>
                 {summary.isSuccess && <span className="lx-count lx-num">{summary.data.total}</span>}
               </button>
             ))}
           </div>
 
           <div className="lx-card__body lx-stack">
-            <p>Thứ tự review theo điểm xếp hạng, không phải mức rủi ro đã được xác định. Điểm nền = 0.01 × số box.</p>
-            <p>Nghi vấn tính điểm do engine đề xuất; Issue review và lỗi đã xác nhận được ghi nhận qua quyết định review. Không có nghi vấn không có nghĩa ảnh sạch.</p>
-            <p className="lx-hint">Nhóm có nghi vấn tính điểm gồm cả ảnh thiếu bằng chứng. Nhóm chưa đánh giá đầy đủ chỉ gồm ảnh chưa ghi nhận nghi vấn tính điểm.</p>
+            <p>{t('review.queues.info.1')}</p>
+            <p>{t('review.queues.info.2')}</p>
+            <p className="lx-hint">{t('review.queues.info.3')}</p>
             {runQuery.data.engines.filter(engine => ['schema', 'geometry', 'duplicate', 'detector'].includes(engine.engine) && engine.status !== 'checked').map(engine => (
-              <p key={engine.engine} className="lx-muted">{engine.engine}: {engine.status.toUpperCase().replaceAll('_', ' ')}{engine.reason ? ` — ${engine.reason}` : ''}. Chưa đánh giá đầy đủ; nghi vấn từ engine khác vẫn có hiệu lực.</p>
+              <p key={engine.engine} className="lx-muted">{t('review.queues.engine.notChecked', { engine: engine.engine, status: engine.status.toUpperCase().replaceAll('_', ' '), reason: engine.reason ? ` — ${engine.reason}` : '' })}</p>
             ))}
           </div>
           {/* Filters Bar */}
           <div className="lx-review-filters lx-review-filters--4">
-            <label className="lx-field">Tìm kiếm
+            <label className="lx-field">{t('review.queues.filter.search')}
               <span className="lx-search">
                 <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><circle cx="7" cy="7" r="4.5" /><path d="m10.5 10.5 3 3" /></svg>
                 <input
                   type="search"
                   value={searchInput}
                   onChange={(e) => setSearchInput(e.target.value)}
-                  placeholder="Tìm theo mã task hoặc số frame"
-                  aria-label="Tìm ảnh theo mã task hoặc số frame"
+                  placeholder={t('review.queues.filter.searchPlaceholder')}
+                  aria-label={t('review.queues.filter.searchAria')}
                 />
               </span>
             </label>
-            <label className="lx-field">Nhóm review theo bằng chứng
+            <label className="lx-field">{t('review.queues.filter.priority')}
               <select
                 className="lx-select"
                 value={filters.priority ?? ''}
                 onChange={(e) => handleFilterChange({ priority: (e.target.value as RankingPriority) || undefined })}
               >
-                <option value="">Tất cả{priorityTotal !== undefined ? ` (${priorityTotal} ảnh)` : ''}</option>
+                <option value="">{priorityTotal !== undefined ? t('review.queues.filter.allWithCount', { count: priorityTotal }) : t('review.queues.filter.all')}</option>
                 {(Object.keys(PRIORITY_LABELS) as RankingPriority[]).map((p) => (
-                  <option key={p} value={p}>{PRIORITY_LABELS[p]}{priorityCounts ? ` (${priorityCounts[p]} ảnh)` : ''}</option>
+                  <option key={p} value={p}>{priorityCounts ? t('review.queues.filter.priorityOption', { label: t(PRIORITY_LABELS[p]), count: priorityCounts[p] }) : t(PRIORITY_LABELS[p])}</option>
                 ))}
               </select>
             </label>
-            <label className="lx-field">Loại cảnh báo
+            <label className="lx-field">{t('review.queues.filter.family')}
               <select
                 className="lx-select"
                 value={filters.family ?? ''}
                 onChange={(e) => handleFilterChange({ family: (e.target.value as IssueFamily) || undefined })}
               >
-                <option value="">Tất cả</option>
+                <option value="">{t('review.queues.filter.all')}</option>
                 {(Object.keys(FAMILY_LABELS) as IssueFamily[]).map((f) => (
-                  <option key={f} value={f}>{FAMILY_LABELS[f]} ({f})</option>
+                  <option key={f} value={f}>{t(FAMILY_LABELS[f])} ({f})</option>
                 ))}
               </select>
             </label>
-            <label className="lx-field">Nguồn
+            <label className="lx-field">{t('review.queues.filter.origin')}
               <select
                 className="lx-select"
                 value={filters.origin ?? ''}
                 onChange={(e) => handleFilterChange({ origin: (e.target.value as IssueOrigin) || undefined })}
               >
-                <option value="">Tất cả</option>
-                <option value="engine">Máy (engine)</option>
-                <option value="reviewer">Reviewer</option>
+                <option value="">{t('review.queues.filter.all')}</option>
+                <option value="engine">{t('review.queues.origin.engine')}</option>
+                <option value="reviewer">{t('review.queues.origin.reviewer')}</option>
               </select>
             </label>
-            <label className="lx-field">Trạng thái
+            <label className="lx-field">{t('review.queues.filter.state')}
               <select
                 className="lx-select"
                 value={filters.review_state ?? ''}
                 onChange={(e) => handleFilterChange({ review_state: (e.target.value as FrameReviewState) || undefined })}
               >
-                <option value="">Tất cả</option>
+                <option value="">{t('review.queues.filter.all')}</option>
                 {(Object.keys(REVIEW_STATE_LABELS) as FrameReviewState[]).map((st) => (
                   <option key={st} value={st}>
-                    {REVIEW_STATE_LABELS[st]}
+                    {t(REVIEW_STATE_LABELS[st])}
                     {activeSummary.isSuccess ? ` (${activeSummary.data.counts[st] ?? 0})` : ''}
                   </option>
                 ))}
@@ -1058,21 +1058,21 @@ export function ReviewQueues({ onWorkspaceStateChange, resumeWorkspace = false, 
           </div>
           <div className="lx-card__head">
             <div className="lx-row">
-              <strong>Ảnh cần kiểm tra</strong>
+              <strong>{t('review.queues.list.title')}</strong>
               {activeSummary.isSuccess && (
-                <span className="lx-hint" role="status">{activeSummary.data.total} ảnh trong hàng đợi</span>
+                <span className="lx-hint" role="status">{t('review.queues.head.count', { count: activeSummary.data.total })}</span>
               )}
-              {activeSummary.isPending && <span className="lx-hint">Đang tải số đếm...</span>}
+              {activeSummary.isPending && <span className="lx-hint">{t('review.queues.head.countLoading')}</span>}
               {activeSummary.isError && (
                 <span className="lx-hint">
-                  Không tải được số đếm hàng đợi.{' '}
+                  {t('review.queues.head.countError')}{' '}
                   <button
                     type="button"
                     className="lx-btn lx-btn--ghost lx-btn--sm"
                     onClick={() => activeSummary.refetch()}
-                    aria-label="Tải lại số đếm hàng đợi"
+                    aria-label={t('review.queues.head.countReloadAria')}
                   >
-                    Thử lại
+                    {t('review.queues.retry')}
                   </button>
                 </span>
               )}
@@ -1080,7 +1080,7 @@ export function ReviewQueues({ onWorkspaceStateChange, resumeWorkspace = false, 
             <div className="lx-actions">
               {hasFilters && (
                 <button type="button" className="lx-btn lx-btn--ghost lx-btn--sm" onClick={handleResetFilters}>
-                  Xóa bộ lọc
+                  {t('review.queues.filter.clear')}
                 </button>
               )}
               <button
@@ -1088,32 +1088,32 @@ export function ReviewQueues({ onWorkspaceStateChange, resumeWorkspace = false, 
                 className="lx-btn"
                 onClick={() => claimMutation.mutate(undefined)}
                 disabled={claimMutation.isPending || !runQuery.isSuccess}
-                aria-label="Nhận frame kế tiếp từ hàng đợi"
+                aria-label={t('review.queues.claim.nextAria')}
               >
                 {claimMutation.isPending && claimMutation.variables === undefined
-                  ? 'Đang nhận frame...'
-                  : `Nhận frame kế tiếp (${activeQueue === 'risk' ? 'Risk' : 'Random'})`}
+                  ? t('review.queues.claim.nextPending')
+                  : t('review.queues.claim.next', { queue: activeQueue === 'risk' ? 'Risk' : 'Random' })}
               </button>
             </div>
           </div>
 
           {rankingQuery.isSuccess && rankingQuery.data.results.length > 0 && <div className="lx-card__body lx-row lx-gap-2">
-            <label><input type="checkbox" aria-label="Chọn tất cả frame có thể kiểm tra trên trang này"
+            <label><input type="checkbox" aria-label={t('review.queues.select.allAria')}
               checked={allVisibleSelected} disabled={!visibleSelectable.length || claimMutation.isPending}
               onChange={() => setFrameSelection(allVisibleSelected
                 ? selectedFrames.filter(frame => !visibleSelectable.some(visible => visible.frame_id === frame.frame_id))
-                : [...selectedFrames, ...visibleSelectable.filter(frame => !selectedFrames.some(selected => selected.frame_id === frame.frame_id))])} /> Chọn tất cả trên trang</label>
-            <span aria-live="polite">Đã chọn {selectedFrames.length} frame</span>
+                : [...selectedFrames, ...visibleSelectable.filter(frame => !selectedFrames.some(selected => selected.frame_id === frame.frame_id))])} /> {t('review.queues.select.all')}</label>
+            <span aria-live="polite">{t('review.queues.select.count', { count: selectedFrames.length })}</span>
             <button type="button" className="lx-btn lx-btn--primary" disabled={!selectedFrames.length || claimMutation.isPending}
-              onClick={() => startInspection(selectedFrames, [...selectedFrames].sort((a, b) => a.rank - b.rank)[0].frame_id)}>Kiểm tra ảnh đã chọn</button>
+              onClick={() => startInspection(selectedFrames, [...selectedFrames].sort((a, b) => a.rank - b.rank)[0].frame_id)}>{t('review.queues.select.inspect')}</button>
             <button type="button" className="lx-btn lx-btn--sm" disabled={!selectedFrames.length || claimMutation.isPending}
-              onClick={() => setFrameSelection([])}>Bỏ chọn tất cả</button>
+              onClick={() => setFrameSelection([])}>{t('review.queues.select.clear')}</button>
           </div>}
 
           {/* Ranking Frames List */}
           {rankingQuery.isPending && (
             <div className="lx-card__body lx-muted" role="status">
-              Đang tải danh sách frame trong hàng đợi {activeQueue}...
+              {t('review.queues.rank.loading', { queue: activeQueue })}
             </div>
           )}
 
@@ -1121,7 +1121,7 @@ export function ReviewQueues({ onWorkspaceStateChange, resumeWorkspace = false, 
             <div className="lx-card__body">
               <div role="alert" className="lx-callout">
                 <div className="lx-callout__text">
-                  Lỗi tải danh sách frame: {errorMessage(rankingQuery.error)}
+                  {t('review.queues.rank.error', { error: errorMessage(rankingQuery.error) })}
                 </div>
               </div>
               <button
@@ -1129,7 +1129,7 @@ export function ReviewQueues({ onWorkspaceStateChange, resumeWorkspace = false, 
                 className="lx-btn lx-btn--sm lx-mt-1"
                 onClick={() => rankingQuery.refetch()}
               >
-                Thử lại
+                {t('review.queues.retry')}
               </button>
             </div>
           )}
@@ -1140,8 +1140,8 @@ export function ReviewQueues({ onWorkspaceStateChange, resumeWorkspace = false, 
                 <div className="lx-review-empty">
                   <p>
                     {hasFilters
-                      ? `Không có frame nào khớp với điều kiện lọc trong hàng đợi ${activeQueue}.`
-                      : `Hàng đợi ${activeQueue} chưa có frame nào.`}
+                      ? t('review.queues.rank.emptyFiltered', { queue: activeQueue })
+                      : t('review.queues.rank.empty', { queue: activeQueue })}
                   </p>
                   {hasFilters && (
                     <div>
@@ -1150,15 +1150,15 @@ export function ReviewQueues({ onWorkspaceStateChange, resumeWorkspace = false, 
                         className="lx-btn lx-btn--sm"
                         onClick={handleResetFilters}
                       >
-                        Đặt lại bộ lọc
+                        {t('review.queues.rank.resetFilters')}
                       </button>
                     </div>
                   )}
                 </div>
               ) : (
-                <div className="lx-review-queue" role="list" aria-label="Danh sách frame xếp hạng">
+                <div className="lx-review-queue" role="list" aria-label={t('review.queues.rank.listAria')}>
                   {rankingQuery.data.results.map((frame: RankedFrame) => {
-                    const title = frameTitle(frame);
+                    const title = frameTitle(frame, t);
                     const heldByOther =
                       frame.lease_holder_user_id !== null && frame.lease_holder_user_id !== currentUserId;
                     const isClaimingThis = claimMutation.isPending && claimMutation.variables === frame.frame_id;
@@ -1172,47 +1172,47 @@ export function ReviewQueues({ onWorkspaceStateChange, resumeWorkspace = false, 
                       <RankedFrameThumb frame={frame} />
                       <div className="lx-review-info">
                         <div className="lx-review-title">
-                      <label className="lx-row lx-gap-1"><input type="checkbox" aria-label={`Chọn ${title}`}
+                      <label className="lx-row lx-gap-1"><input type="checkbox" aria-label={t('review.queues.row.selectAria', { title })}
                         checked={selectedFrames.some(selected => selected.frame_id === frame.frame_id)}
                         disabled={!canSelectFrame(frame) || claimMutation.isPending}
-                        onChange={event => setFrameSelection(event.target.checked ? [...selectedFrames, frame] : selectedFrames.filter(selected => selected.frame_id !== frame.frame_id))} /> Chọn</label>
+                        onChange={event => setFrameSelection(event.target.checked ? [...selectedFrames, frame] : selectedFrames.filter(selected => selected.frame_id !== frame.frame_id))} /> {t('review.queues.row.select')}</label>
                           <h2 className="lx-h2">{title}</h2>
                           {frame.issue_counts && Object.keys(frame.issue_counts).length > 0 ? (
                             Object.entries(frame.issue_counts).map(([fam, count]) => (
                               <span key={fam} className="lx-review-badge">
                                 <Icon name="alert" className="lx-review-icon" />
-                                Nghi vấn {FAMILY_LABELS[fam as IssueFamily] ?? fam} ({fam}): {count}
+                                {t('review.queues.row.suspicion', { family: FAMILY_LABELS[fam as IssueFamily] ? t(FAMILY_LABELS[fam as IssueFamily]) : fam, code: fam, count })}
                               </span>
                             ))
                           ) : (
-                            <span className="lx-subtle">Chưa ghi nhận nghi vấn tính điểm</span>
+                            <span className="lx-subtle">{t('review.queues.row.noSuspicion')}</span>
                           )}
                           {frame.priority && (
                             <span className="lx-review-badge lx-review-badge--neutral">
-                              {PRIORITY_LABELS[frame.priority]}
+                              {t(PRIORITY_LABELS[frame.priority])}
                             </span>
                           )}
-                          <span className="lx-review-badge lx-review-badge--neutral">{frame.source === 'risk' ? 'Theo điểm xếp hạng' : 'Ngẫu nhiên'}</span>
+                          <span className="lx-review-badge lx-review-badge--neutral">{frame.source === 'risk' ? t('review.queues.row.sourceRisk') : t('review.queues.row.sourceRandom')}</span>
                           {frame.missing_evidence && (
-                            <span className="lx-badge lx-badge--warning" title="Thiếu bằng chứng engine" aria-label="Chưa đánh giá đầy đủ: thiếu bằng chứng engine">Chưa đánh giá đầy đủ</span>
+                            <span className="lx-badge lx-badge--warning" title={t('review.queues.row.missingTitle')} aria-label={t('review.queues.row.missingAria')}>{t('review.queues.row.missing')}</span>
                           )}
                         </div>
-                        <div className="lx-mono lx-subtle">Frame ID: {frame.frame_id}</div>
+                        <div className="lx-mono lx-subtle">{t('review.queues.row.frameId', { id: frame.frame_id })}</div>
                         <div className="lx-review-meta">
-                          <span><Icon name="frame" className="lx-review-icon" />Frame {frame.frame_key.frame_number}</span>
-                          <span>Điểm xếp hạng {frame.score.toFixed(3)}</span>
-                          <span className="lx-subtle">Nền theo số box: {frame.baseline_score.toFixed(3)}</span>
-                          <span className="lx-badge lx-badge--neutral">{REVIEW_STATE_LABELS[frame.review_state] ?? frame.review_state}</span>
+                          <span><Icon name="frame" className="lx-review-icon" />{t('review.queues.row.frame', { n: frame.frame_key.frame_number })}</span>
+                          <span>{t('review.queues.row.score', { score: frame.score.toFixed(3) })}</span>
+                          <span className="lx-subtle">{t('review.queues.row.baseline', { score: frame.baseline_score.toFixed(3) })}</span>
+                          <span className="lx-badge lx-badge--neutral">{REVIEW_STATE_LABELS[frame.review_state] ? t(REVIEW_STATE_LABELS[frame.review_state]) : frame.review_state}</span>
                           {frame.lease_holder_user_id ? (
-                            <span className="lx-mono">Đang giữ: User #{frame.lease_holder_user_id}</span>
+                            <span className="lx-mono">{t('review.queues.row.holder', { id: frame.lease_holder_user_id })}</span>
                           ) : (
-                            <span className="lx-subtle">Chưa có người giữ</span>
+                            <span className="lx-subtle">{t('review.queues.row.noHolder')}</span>
                           )}
                         </div>
                         {frame.explanation && (
                           <details>
-                            <summary className="lx-review-explain-toggle">Chi tiết điểm đã lưu ({frame.score_version})</summary>
-                            <p className="lx-subtle">Bản ghi điểm được giữ nguyên. Trạng thái thiếu bằng chứng phía trên còn xét kết quả engine của Run, kể cả detector chưa chạy.</p>
+                            <summary className="lx-review-explain-toggle">{t('review.queues.row.explainSummary', { version: frame.score_version })}</summary>
+                            <p className="lx-subtle">{t('review.queues.row.explainNote')}</p>
                             <pre className="lx-mono lx-review-explain">{JSON.stringify(frame.explanation, null, 2)}</pre>
                           </details>
                         )}
@@ -1220,15 +1220,15 @@ export function ReviewQueues({ onWorkspaceStateChange, resumeWorkspace = false, 
                       <button
                         type="button"
                         className="lx-btn lx-btn--primary lx-review-start"
-                        aria-label={`Bắt đầu kiểm tra ${title}`}
-                        title={heldByOther ? `Frame đang được User #${frame.lease_holder_user_id} giữ` : undefined}
+                        aria-label={t('review.queues.row.startAria', { title })}
+                        title={heldByOther ? t('review.queues.row.heldTitle', { id: frame.lease_holder_user_id }) : undefined}
                         disabled={claimMutation.isPending || heldByOther}
                         onClick={() => startInspection((rankingQuery.data?.results ?? []).filter(canSelectFrame), frame.frame_id)}
                       >
-                        {isClaimingThis ? 'Đang nhận...' : 'Bắt đầu kiểm tra'}
+                        {isClaimingThis ? t('review.queues.row.claiming') : t('review.queues.row.start')}
                       </button>
                       {claimError && claimMutation.variables === frame.frame_id && (
-                        <div role="alert" className="lx-callout" style={{ gridColumn: '1 / -1' }} aria-label={`Lỗi bắt đầu kiểm tra ${title}`}>
+                        <div role="alert" className="lx-callout" style={{ gridColumn: '1 / -1' }} aria-label={t('review.queues.row.startErrorAria', { title })}>
                           {claimError.message}
                         </div>
                       )}
@@ -1242,14 +1242,14 @@ export function ReviewQueues({ onWorkspaceStateChange, resumeWorkspace = false, 
               <div className="lx-card__foot">
                 <span className="lx-hint">
                   {activeQueue === 'risk'
-                    ? 'Thứ tự theo điểm xếp hạng; điểm nền không chứng minh rủi ro'
-                    : 'Kiểm định ngẫu nhiên • Sắp xếp theo rank tăng dần'}
+                    ? t('review.queues.foot.risk')
+                    : t('review.queues.foot.random')}
                 </span>
                 <div className="lx-pager">
                   {rankingQuery.data.results.length > 0 && (
                     <span className="lx-hint lx-num">
                       {hasFilters || !activeSummary.isSuccess
-                        ? `${rankingQuery.data.results.length} ảnh trên trang này`
+                        ? t('review.queues.foot.pageCount', { count: rankingQuery.data.results.length })
                         : `${rankingQuery.data.results[0].rank}–${rankingQuery.data.results[rankingQuery.data.results.length - 1].rank} / ${activeSummary.data.total}`}
                     </span>
                   )}
@@ -1258,18 +1258,18 @@ export function ReviewQueues({ onWorkspaceStateChange, resumeWorkspace = false, 
                     className="lx-btn lx-btn--sm"
                     disabled={!prevCursor || rankingQuery.isFetching}
                     onClick={() => setCursor(prevCursor)}
-                    aria-label="Trang trước"
+                    aria-label={t('review.queues.foot.prev')}
                   >
-                    Trang trước
+                    {t('review.queues.foot.prev')}
                   </button>
                   <button
                     type="button"
                     className="lx-btn lx-btn--sm"
                     disabled={!nextCursor || rankingQuery.isFetching}
                     onClick={() => setCursor(nextCursor)}
-                    aria-label="Trang tiếp"
+                    aria-label={t('review.queues.foot.next')}
                   >
-                    Trang tiếp
+                    {t('review.queues.foot.next')}
                   </button>
                 </div>
               </div>

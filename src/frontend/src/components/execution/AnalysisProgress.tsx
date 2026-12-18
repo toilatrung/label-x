@@ -3,10 +3,15 @@
 import React, { useEffect, useState } from 'react';
 import { ProgressBar } from './ProgressBar';
 import type { LedgerEntry, Run } from '@/lib/execution/api';
+import { useI18n, type MessageKey } from '@/lib/i18n';
 
-const NAMES: Record<string, string> = {
-  schema: 'Schema', geometry: 'Geometry', duplicate: 'Duplicate', detector: 'Mô hình độc lập',
-  metric: 'Metric', vlm: 'VLM',
+const NAME_KEYS: Record<string, MessageKey> = {
+  schema: 'analysis.progress.engine.schema', geometry: 'analysis.progress.engine.geometry', duplicate: 'analysis.progress.engine.duplicate',
+  detector: 'analysis.progress.engine.detector', metric: 'analysis.progress.engine.metric', vlm: 'analysis.progress.engine.vlm',
+};
+const PHASE_KEYS: Record<string, MessageKey> = {
+  queued: 'analysis.progress.phase.queued', preparing: 'analysis.progress.phase.preparing', running: 'analysis.progress.phase.running',
+  waiting_retry: 'analysis.progress.phase.waiting_retry', overdue: 'analysis.progress.phase.overdue', finished: 'analysis.progress.phase.finished',
 };
 const TERMINAL = new Set(['completed', 'partial', 'failed', 'cancelled']);
 const ENGINE_DONE = new Set(['completed', 'checked', 'partial', 'failed', 'not_checked', 'cancelled']);
@@ -14,6 +19,8 @@ const ENGINE_DONE = new Set(['completed', 'checked', 'partial', 'failed', 'not_c
 export function AnalysisProgress({ run, ledger, error, updatedAt }: {
   run: Run; ledger?: LedgerEntry[]; error?: string | null; updatedAt?: number;
 }) {
+  const { t, formatTime } = useI18n();
+  const engineName = (engine: string) => (NAME_KEYS[engine] ? t(NAME_KEYS[engine]) : engine);
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     if (!updatedAt || TERMINAL.has(run.status)) return;
@@ -38,35 +45,35 @@ export function AnalysisProgress({ run, ledger, error, updatedAt }: {
   const vlm = active.find(engine => engine.engine === 'vlm');
   const vlmRow = ledger?.find(row => row.engine === 'vlm');
   const preparation = !!vlm && (!vlmRow || vlmRow.total === 0) && active.every(engine => engine.engine === 'vlm');
-  const title = ended && run.status === 'cancelled' ? 'Đã dừng phân tích'
-    : ended && run.status === 'failed' ? 'Phân tích thất bại'
-      : ended && run.status === 'partial' ? 'Đã kết thúc · Kết quả một phần'
-        : ended && run.status === 'completed' ? 'Phân tích đã hoàn tất'
-          : stale ? 'Quá hạn cập nhật xử lý · Cần kiểm tra worker'
-            : waiting.length && !active.some(engine => engine.progress?.phase === 'running') ? 'Đang chờ tài nguyên hoặc thử lại'
-          : run.status === 'queued' ? 'Đang chờ worker'
-            : preparation ? 'Đang chuẩn bị VLM · Chưa xác nhận gọi model'
-              : active.length ? `Đang xử lý: ${active.map(engine => NAMES[engine.engine] ?? engine.engine).join(', ')}`
-                : 'Đang chốt kết quả phân tích';
+  const title = ended && run.status === 'cancelled' ? t('analysis.progress.title.cancelled')
+    : ended && run.status === 'failed' ? t('analysis.progress.title.failed')
+      : ended && run.status === 'partial' ? t('analysis.progress.title.partial')
+        : ended && run.status === 'completed' ? t('analysis.progress.title.completed')
+          : stale ? t('analysis.progress.title.stale')
+            : waiting.length && !active.some(engine => engine.progress?.phase === 'running') ? t('analysis.progress.title.waitingRetry')
+          : run.status === 'queued' ? t('analysis.progress.title.queued')
+            : preparation ? t('analysis.progress.title.vlmPrep')
+              : active.length ? t('analysis.progress.title.processing', { engines: active.map(engine => engineName(engine.engine)).join(', ') })
+                : t('analysis.progress.title.finalizing');
 
-  return <section className="lx-stack lx-stack--2" aria-label="Tiến độ phân tích">
-    <div className="lx-row lx-row--between" aria-live="polite"><strong>{title}</strong><span>{resolved.length}/{run.engines.length} engine đã xử lý</span></div>
-    <ProgressBar label="Tổng tiến độ engine" value={ledger || ended ? percent : undefined}
+  return <section className="lx-stack lx-stack--2" aria-label={t('analysis.progress.aria')}>
+    <div className="lx-row lx-row--between" aria-live="polite"><strong>{title}</strong><span>{t('analysis.progress.resolved', { done: resolved.length, total: run.engines.length })}</span></div>
+    <ProgressBar label={t('analysis.progress.total')} value={ledger || ended ? percent : undefined}
       active={!TERMINAL.has(run.status)} paused={!!error || stale} warning={failed.length > 0 || run.status === 'partial' || run.status === 'failed'} />
-    <p className="lx-hint">{ledger || ended ? `${percent}% tiến trình` : 'Chưa xác định tổng tiến độ'} · Tính trung bình tiến độ từng engine, không phải tỷ lệ chất lượng hay thời gian còn lại.</p>
-    {updatedAt && <p className="lx-hint">Dữ liệu xác nhận lúc {new Date(updatedAt).toLocaleTimeString()}{updateStale ? ' · Chưa nhận được cập nhật mới; kiểm tra kết nối.' : ''}</p>}
-    {vlmRow && vlmRow.total > 0 && <p className="lx-hint">VLM: {vlmRow.completed} hoàn tất · {vlmRow.failed} lỗi · {vlmRow.pending} chờ/đang xử lý. Task VLM chưa đồng nghĩa provider đã được gọi.</p>}
+    <p className="lx-hint">{ledger || ended ? t('analysis.progress.percent', { pct: percent }) : t('analysis.progress.unknown')} · {t('analysis.progress.note')}</p>
+    {updatedAt && <p className="lx-hint">{t('analysis.progress.confirmedAt', { time: formatTime(updatedAt, true) })}{updateStale ? ` · ${t('analysis.progress.noUpdate')}` : ''}</p>}
+    {vlmRow && vlmRow.total > 0 && <p className="lx-hint">{t('analysis.progress.vlmCounts', { done: vlmRow.completed, failed: vlmRow.failed, pending: vlmRow.pending })}</p>}
     {run.engines.filter(engine => engine.progress).map(engine => {
       const p = engine.progress!;
-      const labels: Record<string, string> = { queued: 'Chờ worker', preparing: 'Đang chuẩn bị', running: 'Đang xử lý', waiting_retry: 'Chờ tài nguyên / thử lại', overdue: 'Quá hạn xử lý', finished: 'Đã kết thúc' };
-      return <p key={engine.engine} className="lx-hint">{NAMES[engine.engine] ?? engine.engine}: {labels[p.phase] ?? p.phase}
-        {p.retry_at && p.phase === 'waiting_retry' && ` · Thử lại lúc ${new Date(p.retry_at).toLocaleTimeString()}`}
-        {p.last_activity_at && ` · Hoạt động gần nhất ${new Date(p.last_activity_at).toLocaleTimeString()}`}
-        {engine.engine === 'vlm' && ` · ${p.provider_calls} lượt gọi đã ghi nhận · ${p.failed} lỗi · ${p.skipped} chưa xử lý`}
+      const phaseLabel = PHASE_KEYS[p.phase] ? t(PHASE_KEYS[p.phase]) : p.phase;
+      return <p key={engine.engine} className="lx-hint">{engineName(engine.engine)}: {phaseLabel}
+        {p.retry_at && p.phase === 'waiting_retry' && ` · ${t('analysis.progress.retryAt', { time: formatTime(p.retry_at, true) })}`}
+        {p.last_activity_at && ` · ${t('analysis.progress.lastActivity', { time: formatTime(p.last_activity_at, true) })}`}
+        {engine.engine === 'vlm' && ` · ${t('analysis.progress.vlmCalls', { calls: p.provider_calls, failed: p.failed, skipped: p.skipped })}`}
       </p>;
     })}
-    {failed.length > 0 && <p role="alert" className="lx-callout lx-callout--warning">Engine gặp lỗi: {failed.map(engine => NAMES[engine.engine] ?? engine.engine).join(', ')}.{!ended && ' Các phần còn lại tiếp tục được xử lý.'}</p>}
-    {run.engines.some(engine => engine.status === 'not_checked') && <p className="lx-hint">Engine ghi Not checked chưa được kiểm tra; không được xem là đạt.</p>}
-    {error && <p role="alert">Không tải được tiến độ mới nhất: {error}</p>}
+    {failed.length > 0 && <p role="alert" className="lx-callout lx-callout--warning">{t('analysis.progress.failedEngines', { engines: failed.map(engine => engineName(engine.engine)).join(', ') })}{!ended && ` ${t('analysis.progress.restContinues')}`}</p>}
+    {run.engines.some(engine => engine.status === 'not_checked') && <p className="lx-hint">{t('analysis.progress.notCheckedNote')}</p>}
+    {error && <p role="alert">{t('analysis.progress.loadFailed', { error })}</p>}
   </section>;
 }

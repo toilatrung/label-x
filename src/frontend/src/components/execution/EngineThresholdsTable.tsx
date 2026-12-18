@@ -3,6 +3,9 @@
 import React from 'react';
 import Link from 'next/link';
 import type { components } from '@/lib/api/contract';
+import { useI18n, type MessageKey } from '@/lib/i18n';
+
+type TFn = ReturnType<typeof useI18n>['t'];
 
 export type ConfigVersion = components['schemas']['ConfigVersion'];
 
@@ -19,23 +22,24 @@ export interface EngineThresholdsTableProps {
 
 export interface EngineMeta {
   key: string;
-  name: string;
-  sub: string;
-  formatParams: (params: Record<string, unknown>) => string | null;
+  /** Message keys, translated at render (module-level data must not hold translated text). */
+  nameKey: MessageKey;
+  subKey: MessageKey;
+  formatParams: (params: Record<string, unknown>, t: TFn) => string | null;
 }
 
 export const ENGINES_META: EngineMeta[] = [
   {
     key: 'schema',
-    name: 'Schema / Taxonomy',
-    sub: 'Xác định · Chạy nhanh',
-    formatParams: (params) => {
+    nameKey: 'analysis.engines.schema.name',
+    subKey: 'analysis.engines.schema.sub',
+    formatParams: (params, t) => {
       const parts: string[] = [];
       if (typeof params.taxonomy_version === 'string' && params.taxonomy_version.trim()) {
         parts.push(params.taxonomy_version);
       }
       if (typeof params.required_attributes === 'boolean') {
-        parts.push(params.required_attributes ? 'Thuộc tính bắt buộc theo lớp' : 'Không bắt buộc thuộc tính');
+        parts.push(params.required_attributes ? t('analysis.engines.schema.required') : t('analysis.engines.schema.notRequired'));
       } else if (typeof params.required_attributes === 'string' && params.required_attributes.trim()) {
         parts.push(params.required_attributes);
       }
@@ -44,68 +48,68 @@ export const ENGINES_META: EngineMeta[] = [
   },
   {
     key: 'geometry',
-    name: 'Geometry',
-    sub: 'Xác định · Dung sai và diện tích',
-    formatParams: (params) => {
+    nameKey: 'analysis.engines.geometry.name',
+    subKey: 'analysis.engines.geometry.sub',
+    formatParams: (params, t) => {
       const parts: string[] = [];
       if (typeof params.tolerance_px === 'number') {
-        parts.push(`Dung sai biên ${params.tolerance_px} px`);
+        parts.push(t('analysis.engines.geometry.tolerance', { n: params.tolerance_px }));
       }
       if (typeof params.min_area_px === 'number') {
-        parts.push(`Diện tích tối thiểu ${params.min_area_px} px²`);
+        parts.push(t('analysis.engines.geometry.minArea', { n: params.min_area_px }));
       }
       return parts.length > 0 ? parts.join(' · ') : null;
     },
   },
   {
     key: 'duplicate',
-    name: 'Duplicate / Overlap',
-    sub: 'Xác định · Trùng lặp cùng lớp',
-    formatParams: (params) => {
+    nameKey: 'analysis.engines.duplicate.name',
+    subKey: 'analysis.engines.duplicate.sub',
+    formatParams: (params, t) => {
       const parts: string[] = [];
       if (typeof params.iou_threshold === 'number') {
-        parts.push(`Intersection over Union ≥ ${params.iou_threshold}`);
+        parts.push(t('analysis.engines.duplicate.iou', { n: params.iou_threshold }));
       }
       if (typeof params.same_class === 'boolean') {
-        parts.push(params.same_class ? 'Cùng lớp' : 'Khác lớp');
+        parts.push(params.same_class ? t('analysis.engines.duplicate.sameClass') : t('analysis.engines.duplicate.otherClass'));
       }
       return parts.length > 0 ? parts.join(' · ') : null;
     },
   },
   {
     key: 'detector',
-    name: 'Mô hình độc lập (Detector)',
-    sub: 'Chạy nền · Mất vài giờ',
-    formatParams: (params) => {
+    nameKey: 'analysis.engines.detector.name',
+    subKey: 'analysis.engines.detector.sub',
+    formatParams: (params, t) => {
       const parts: string[] = [];
       if (typeof params.model_version === 'string' && params.model_version.trim()) {
         parts.push(params.model_version);
       }
       if (typeof params.confidence_threshold === 'number') {
-        parts.push(`Ngưỡng tin cậy ≥ ${params.confidence_threshold}`);
+        parts.push(t('analysis.engines.detector.confidence', { n: params.confidence_threshold }));
       }
       return parts.length > 0 ? parts.join(' · ') : null;
     },
   },
   {
     key: 'vlm',
-    name: 'Mô hình thị giác – ngôn ngữ (VLM)',
-    sub: 'Chỉ chạy trên candidate cần hiểu ảnh',
-    formatParams: (params) => {
+    nameKey: 'analysis.engines.vlm.name',
+    subKey: 'analysis.engines.vlm.sub',
+    formatParams: (params, t) => {
       const parts: string[] = [];
       if (typeof params.model_version === 'string' && params.model_version.trim()) {
         parts.push(params.model_version);
       }
       if (typeof params.max_candidates === 'number') {
-        parts.push(`Tối đa ${params.max_candidates} candidate mỗi lần chạy`);
+        parts.push(t('analysis.engines.vlm.maxCandidates', { n: params.max_candidates }));
       }
       return parts.length > 0 ? parts.join(' · ') : null;
     },
   },
   {
     key: 'metric',
-    name: 'Metric',
-    sub: 'Cần Ground Truth',
+    nameKey: 'analysis.engines.metric.name',
+    subKey: 'analysis.engines.metric.sub',
     formatParams: (params) => {
       const parts: string[] = [];
       if (typeof params.benchmark === 'string' && params.benchmark.trim()) {
@@ -129,19 +133,20 @@ export function EngineThresholdsTable({
   layout = 'thresholds',
   topSlot,
 }: EngineThresholdsTableProps) {
+  const { t, formatDateTime } = useI18n();
   if (!hasPermission) {
     return (
-      <section className="lx-card" aria-label="Cấu hình ngưỡng engine">
+      <section className="lx-card" aria-label={t('analysis.engines.ariaLabel')}>
         {topSlot}
         <header className="lx-card__head">
-          <span className="lx-cell__main">Ngưỡng kiểm tra engine</span>
-          <span className="lx-subtle">Chỉ đọc</span>
+          <span className="lx-cell__main">{t('analysis.engines.title')}</span>
+          <span className="lx-subtle">{t('analysis.engines.readOnly')}</span>
         </header>
         <div className="lx-card__body">
           <div className="lx-callout" role="note">
-            <strong>Giới hạn quyền truy cập</strong>
+            <strong>{t('analysis.engines.accessLimited')}</strong>
             <div>
-              Bạn không có quyền xem cấu hình ngưỡng engine. Cần quyền Quality Assurance Lead, Quality Control Admin hoặc Super Admin.
+              {t('analysis.engines.noPermission')}
             </div>
           </div>
         </div>
@@ -151,15 +156,15 @@ export function EngineThresholdsTable({
 
   if (error) {
     return (
-      <section className="lx-card" aria-label="Cấu hình ngưỡng engine">
+      <section className="lx-card" aria-label={t('analysis.engines.ariaLabel')}>
         {topSlot}
         <header className="lx-card__head">
-          <span className="lx-cell__main">Ngưỡng kiểm tra engine</span>
-          <span className="lx-subtle">Chỉ đọc</span>
+          <span className="lx-cell__main">{t('analysis.engines.title')}</span>
+          <span className="lx-subtle">{t('analysis.engines.readOnly')}</span>
         </header>
         <div className="lx-card__body">
           <div className="lx-callout" role="alert">
-            <strong>Không tải được cấu hình engine</strong>
+            <strong>{t('analysis.engines.loadFailed')}</strong>
             <div>{error}</div>
           </div>
         </div>
@@ -169,18 +174,18 @@ export function EngineThresholdsTable({
 
   if (isLoading) {
     return (
-      <section className="lx-card" aria-label="Cấu hình ngưỡng engine">
+      <section className="lx-card" aria-label={t('analysis.engines.ariaLabel')}>
         {topSlot}
         <header className="lx-card__head">
-          <span className="lx-cell__main">Ngưỡng kiểm tra engine</span>
-          <span className="lx-subtle">Chỉ đọc</span>
+          <span className="lx-cell__main">{t('analysis.engines.title')}</span>
+          <span className="lx-subtle">{t('analysis.engines.readOnly')}</span>
         </header>
         <div className="lx-scroll">
           <table className="lx-table">
             <tbody>
               <tr>
                 <td className="c lx-subtle" colSpan={4}>
-                  Đang tải cấu hình ngưỡng engine…
+                  {t('analysis.engines.loading')}
                 </td>
               </tr>
             </tbody>
@@ -192,18 +197,17 @@ export function EngineThresholdsTable({
 
   if (!config) {
     return (
-      <section className="lx-card" aria-label="Cấu hình ngưỡng engine">
+      <section className="lx-card" aria-label={t('analysis.engines.ariaLabel')}>
         {topSlot}
         <header className="lx-card__head">
-          <span className="lx-cell__main">Ngưỡng kiểm tra engine</span>
-          <span className="lx-subtle">Chỉ đọc</span>
+          <span className="lx-cell__main">{t('analysis.engines.title')}</span>
+          <span className="lx-subtle">{t('analysis.engines.readOnly')}</span>
         </header>
         <div className="lx-card__body">
           <div className="lx-callout lx-callout--neutral" role="status">
-            <strong>{emptyTitle ?? 'Chưa có cấu hình đã phát hành'}</strong>
+            <strong>{emptyTitle ?? t('analysis.engines.emptyTitle')}</strong>
             <div>
-              {emptyDescription ??
-                'Chưa có phiên bản cấu hình engine đã phát hành. Trạng thái này không đồng nghĩa engine đang tắt.'}
+              {emptyDescription ?? t('analysis.engines.emptyDesc')}
             </div>
           </div>
         </div>
@@ -218,16 +222,16 @@ export function EngineThresholdsTable({
   }).length;
 
   return (
-    <section className="lx-card" aria-label="Cấu hình ngưỡng engine">
+    <section className="lx-card" aria-label={t('analysis.engines.ariaLabel')}>
       {topSlot}
       <header className="lx-card__head">
-        {layout === 'analysis' ? <><h2 className="lx-h2">Engine kiểm tra</h2><span className="lx-hint">{enabledCount} / {ENGINES_META.length} engine đang bật · <span className="lx-mono">{config.name}</span> (#{config.id})</span></> : <><div className="lx-row"><span className="lx-cell__main">Ngưỡng kiểm tra engine</span><span className="lx-hint">Phiên bản phát hành: <strong className="lx-mono">{config.name}</strong> (#{config.id})</span></div><span className="lx-subtle">Chỉ đọc · Giá trị trong cấu hình published</span></>}
+        {layout === 'analysis' ? <><h2 className="lx-h2">{t('analysis.engines.heading')}</h2><span className="lx-hint">{t('analysis.engines.enabledCount', { on: enabledCount, total: ENGINES_META.length })} · <span className="lx-mono">{config.name}</span> (#{config.id})</span></> : <><div className="lx-row"><span className="lx-cell__main">{t('analysis.engines.title')}</span><span className="lx-hint">{t('analysis.engines.publishedVersion')} <strong className="lx-mono">{config.name}</strong> (#{config.id})</span></div><span className="lx-subtle">{t('analysis.engines.readOnlyPublished')}</span></>}
       </header>
-      {layout === 'thresholds' && <div className="lx-card__body"><div className="lx-callout lx-callout--info" role="note"><strong>Trạng thái trong cấu hình</strong><div>Bảng này hiển thị bản cấu hình đã phát hành do API trả về. Mỗi Quality Control Run dùng một config version riêng; trạng thái của một run cần xem theo phiên bản gắn với run đó.</div></div></div>}
+      {layout === 'thresholds' && <div className="lx-card__body"><div className="lx-callout lx-callout--info" role="note"><strong>{t('analysis.engines.statusNoteTitle')}</strong><div>{t('analysis.engines.statusNote')}</div></div></div>}
       <div className="lx-scroll">
         <table className="lx-table lx-table--min-700">
           <thead>
-            {layout === 'analysis' ? <tr><th>Bật</th><th>Engine</th><th>Cấu hình hiện tại</th><th aria-label="Thao tác" /></tr> : <tr><th>Trạng thái cấu hình</th><th>Engine</th><th>Phiên bản</th><th>Tham số ngưỡng trong config</th></tr>}
+            {layout === 'analysis' ? <tr><th>{t('analysis.engines.col.on')}</th><th>Engine</th><th>{t('analysis.engines.col.current')}</th><th aria-label={t('analysis.engines.col.actions')} /></tr> : <tr><th>{t('analysis.engines.col.configStatus')}</th><th>Engine</th><th>{t('analysis.engines.col.version')}</th><th>{t('analysis.engines.col.params')}</th></tr>}
           </thead>
           <tbody>
             {ENGINES_META.map((meta) => {
@@ -251,29 +255,31 @@ export function EngineThresholdsTable({
                   ? (engineConf.params as Record<string, unknown>)
                   : {};
 
-              const effectiveThreshold = meta.formatParams(params);
+              const effectiveThreshold = meta.formatParams(params, t);
+              const engineName = t(meta.nameKey);
+              const editTip = t('analysis.engines.chooseBenchmark');
               const hasParams = Object.keys(params).length > 0;
 
               const configuration = meta.key === 'metric' && !hasParams
-                ? <span className="lx-badge lx-badge--warning">Chưa có Ground Truth</span>
+                ? <span className="lx-badge lx-badge--warning">{t('analysis.engines.noGroundTruth')}</span>
                 : effectiveThreshold
                   ? <><div className={layout === 'analysis' ? 'lx-muted' : 'lx-cell__main'}>{layout === 'analysis' && version !== '—' ? `${version} · ` : ''}{effectiveThreshold}</div>{hasParams && layout !== 'analysis' && <div className="lx-cell__sub lx-mono">{JSON.stringify(params)}</div>}</>
                   : hasParams
                     ? <div className="lx-cell__main lx-mono">{JSON.stringify(params)}</div>
-                    : <span className="lx-subtle">{isEnabled === false && layout === 'analysis' ? 'Tắt · kết quả sẽ là Not checked' : 'Chưa được cấu hình'}</span>;
+                    : <span className="lx-subtle">{isEnabled === false && layout === 'analysis' ? t('analysis.engines.offNotChecked') : t('analysis.engines.notConfigured')}</span>;
 
               return (
                 <tr key={meta.key}>
                   <td>
-                    {layout === 'analysis' ? <label className="lx-switch"><input type="checkbox" checked={isEnabled === true} disabled aria-label={`${meta.name}: ${isEnabled === true ? 'bật' : isEnabled === false ? 'tắt' : 'chưa khai báo'}`} readOnly /><span /></label> : isEnabled === true ? <span className="lx-badge lx-badge--success">Bật trong config</span> : isEnabled === false ? <span className="lx-badge">Tắt trong config</span> : <span className="lx-badge">Chưa khai báo</span>}
+                    {layout === 'analysis' ? <label className="lx-switch"><input type="checkbox" checked={isEnabled === true} disabled aria-label={`${engineName}: ${isEnabled === true ? t('analysis.engines.state.on') : isEnabled === false ? t('analysis.engines.state.off') : t('analysis.engines.state.undeclared')}`} readOnly /><span /></label> : isEnabled === true ? <span className="lx-badge lx-badge--success">{t('analysis.engines.badge.on')}</span> : isEnabled === false ? <span className="lx-badge">{t('analysis.engines.badge.off')}</span> : <span className="lx-badge">{t('analysis.engines.badge.undeclared')}</span>}
                   </td>
                   <td>
-                    <div className="lx-cell__main">{meta.name}</div>
-                    <div className="lx-cell__sub">{meta.sub}</div>
+                    <div className="lx-cell__main">{engineName}</div>
+                    <div className="lx-cell__sub">{t(meta.subKey)}</div>
                   </td>
                   {layout === 'thresholds' && <td><span className="lx-mono">{version}</span></td>}
                   <td>{configuration}</td>
-                  {layout === 'analysis' && <td className="r"><Link className="lx-iconbtn" href={meta.key === 'metric' ? '/calibration/benchmark' : '/configuration/rules-thresholds'} data-tip={meta.key === 'metric' ? 'Chọn benchmark Ground Truth' : 'Chỉnh cấu hình engine'} aria-label={meta.key === 'metric' ? 'Chọn benchmark Ground Truth' : `Chỉnh cấu hình ${meta.name}`}><svg viewBox="0 0 16 16" aria-hidden="true"><path d={meta.key === 'metric' ? 'M3 8h10M9 4l4 4-4 4' : 'M3 13l.7-3L10.5 3.2a1.4 1.4 0 0 1 2 2L5.7 12 3 13z'} /></svg></Link></td>}
+                  {layout === 'analysis' && <td className="r"><Link className="lx-iconbtn" href={meta.key === 'metric' ? '/calibration/benchmark' : '/configuration/rules-thresholds'} data-tip={meta.key === 'metric' ? editTip : t('analysis.engines.editEngine')} aria-label={meta.key === 'metric' ? editTip : t('analysis.engines.editNamed', { name: engineName })}><svg viewBox="0 0 16 16" aria-hidden="true"><path d={meta.key === 'metric' ? 'M3 8h10M9 4l4 4-4 4' : 'M3 13l.7-3L10.5 3.2a1.4 1.4 0 0 1 2 2L5.7 12 3 13z'} /></svg></Link></td>}
                 </tr>
               );
             })}
@@ -282,13 +288,9 @@ export function EngineThresholdsTable({
       </div>
       <footer className="lx-card__foot">
         <span>
-          {layout === 'analysis' ? 'Phiên bản đã phát hành lúc: ' : 'Cấu hình phát hành lúc: '}
-          {config.published_at
-            ? new Date(config.published_at).toLocaleString('vi-VN')
-            : config.created_at
-            ? new Date(config.created_at).toLocaleString('vi-VN')
-            : '—'}
-          {layout === 'analysis' ? '. Engine tắt được ghi là Not checked, không được xem là đạt.' : <>. Các giá trị <span className="lx-mono">params</span> và cờ bật/tắt ở đây thuộc phiên bản cấu hình được hiển thị, không đại diện cho mọi QC run.</>}
+          {layout === 'analysis' ? t('analysis.engines.publishedAtA') : t('analysis.engines.publishedAtB')}
+          {formatDateTime(config.published_at ?? config.created_at)}
+          {layout === 'analysis' ? t('analysis.engines.footA') : <>{t('analysis.engines.footB1')} <span className="lx-mono">params</span> {t('analysis.engines.footB2')}</>}
         </span>
       </footer>
     </section>

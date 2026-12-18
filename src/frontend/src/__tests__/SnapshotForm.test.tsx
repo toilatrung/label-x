@@ -65,7 +65,7 @@ describe('Snapshot create form', () => {
     expect(post.mock.calls[1]).toEqual(post.mock.calls[0]);
   });
 
-  it('preselects only the CVAT job opened from Review Queues', async () => {
+  it('preselects only the CVAT job opened from Hàng đợi review', async () => {
     post.mockResolvedValue({ id: 103, status: 'locked' });
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(<QueryClientProvider client={client}><SnapshotForm datasetId={42} tasks={tasks}

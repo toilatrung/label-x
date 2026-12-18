@@ -7,9 +7,11 @@ import { canAccessReview } from '@/lib/auth/roles';
 import { ReviewQueues } from './ReviewQueues';
 import type { LeaseGrant } from '@/lib/review/types';
 import { useAuth } from '@/lib/auth/auth-context';
+import { useT } from '@/lib/i18n';
 
 export function ReviewCenter({ resumeWorkspace = false, initialGrant }: { resumeWorkspace?: boolean; initialGrant?: LeaseGrant } = {}) {
   const { session } = useAuth();
+  const t = useT();
   const [workspaceState, setWorkspaceState] = useState<{
     isOpen: boolean;
     frameId?: number;
@@ -21,9 +23,9 @@ export function ReviewCenter({ resumeWorkspace = false, initialGrant }: { resume
   const pageHeader = workspaceState.isOpen ? (
     <div className="lx-head">
       <div className="lx-head__text">
-        <h1 className="lx-h1">Review Workspace</h1>
+        <h1 className="lx-h1">{t('review.center.workspaceTitle')}</h1>
         <p className="lx-lead">
-          Đối chiếu annotation với bằng chứng và hướng dẫn, sau đó ra quyết định. Trợ lý chỉ cung cấp bằng chứng; quyết định cuối cùng luôn thuộc về người review.
+          {t('review.center.workspaceLead')}
         </p>
       </div>
       <div className="lx-actions">
@@ -31,16 +33,16 @@ export function ReviewCenter({ resumeWorkspace = false, initialGrant }: { resume
           {workspaceState.frameId ? `Frame #${workspaceState.frameId}` : ''}
           {workspaceState.taskCvatId ? ` · Task #${workspaceState.taskCvatId}` : ''}
           {workspaceState.runId != null ? ` · Run #${workspaceState.runId}` : ''}
-          {` · ${session?.user?.display_name || session?.user?.username || 'Reviewer'}`}
+          {` · ${session?.user?.display_name || session?.user?.username || t('review.center.defaultReviewer')}`}
         </span>
       </div>
     </div>
   ) : (
     <div className="lx-head">
       <div className="lx-head__text">
-        <h1 className="lx-h1">Trung tâm kiểm tra</h1>
+        <h1 className="lx-h1">{t('review.center.title')}</h1>
         <p className="lx-lead">
-          Ưu tiên ảnh cần kiểm tra. Chọn một ảnh để mở màn kiểm tra riêng.
+          {t('review.center.lead')}
         </p>
       </div>
     </div>
@@ -50,7 +52,7 @@ export function ReviewCenter({ resumeWorkspace = false, initialGrant }: { resume
     <AuthGuard
       permissionCheck={canAccessReview}
       requiresIdentity
-      requiredPermissionName="Reviewer / QA Lead / Super Admin, có liên kết CVAT"
+      requiredPermissionName={t('review.center.requiredPermission')}
     >
       <AppShell
         activeKey="review"

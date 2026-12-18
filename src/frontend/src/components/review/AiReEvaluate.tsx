@@ -3,6 +3,7 @@
 import React from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { errorMessage } from '@/lib/api/errors';
+import { useT, type MessageKey } from '@/lib/i18n';
 import {
   MAX_EVALUATION_REASON,
   TERMINAL_EVALUATION_STATUSES,
@@ -16,14 +17,17 @@ import {
 export const POLL_INTERVAL_MS = 3_000;
 export const POLL_TIMEOUT_MS = 5 * 60_000;
 
-const STATUS: Record<string, { label: string; tone: string }> = {
-  pending: { label: 'Đang chờ', tone: '' },
-  running: { label: 'Đang chạy', tone: 'lx-badge--info' },
-  completed: { label: 'Hoàn tất', tone: 'lx-badge--success' },
-  failed: { label: 'Failed', tone: 'lx-badge--danger' },
-  cancelled: { label: 'Đã huỷ', tone: 'lx-badge--warning' },
+const STATUS: Record<string, { labelKey: MessageKey; tone: string }> = {
+  pending: { labelKey: 'review.ai.status.pending', tone: '' },
+  running: { labelKey: 'review.ai.status.running', tone: 'lx-badge--info' },
+  completed: { labelKey: 'review.ai.status.completed', tone: 'lx-badge--success' },
+  failed: { labelKey: 'review.ai.status.failed', tone: 'lx-badge--danger' },
+  cancelled: { labelKey: 'review.ai.status.cancelled', tone: 'lx-badge--warning' },
 };
-const CONCLUSION: Record<string, string> = { confirmed: 'xác nhận', uncertain: 'chưa chắc chắn' };
+const CONCLUSION: Record<string, MessageKey> = {
+  confirmed: 'review.ai.conclusion.confirmed',
+  uncertain: 'review.ai.conclusion.uncertain',
+};
 
 interface Props {
   candidateId: number;
@@ -39,6 +43,7 @@ interface AiReEvaluateProps extends Props {
 
 /** Nút "Đánh giá lại bằng AI" (POST /api/candidates/{id}/evaluations/) và theo dõi kết quả (GET /api/candidate-evaluations/{id}/). */
 export function AiReEvaluate({ candidateId, expectedRevision, latestEvaluationId = null, onEvaluationUpdated }: AiReEvaluateProps) {
+  const t = useT();
   const [open, setOpen] = React.useState(false);
   const [accepted, setAccepted] = React.useState<CandidateEvaluation | null>(null);
   const [pollStart, setPollStart] = React.useState(0);
@@ -72,22 +77,22 @@ export function AiReEvaluate({ candidateId, expectedRevision, latestEvaluationId
 
   return <div className="lx-stack lx-gap-1">
     <div><button type="button" className="lx-btn lx-btn--sm" onClick={() => setOpen(true)}
-      disabled={!!current && !finished && !timedOut}>Đánh giá lại bằng AI</button></div>
-    {current && <div className="lx-stack lx-gap-1" aria-live="polite" aria-label="Kết quả đánh giá lại">
+      disabled={!!current && !finished && !timedOut}>{t('review.ai.button')}</button></div>
+    {current && <div className="lx-stack lx-gap-1" aria-live="polite" aria-label={t('review.ai.resultLabel')}>
       {timedOut && !finished ? <div className="lx-row lx-gap-2 lx-items-center">
-        <span className="lx-subtle">Chưa có kết quả</span>
-        <button type="button" className="lx-btn lx-btn--sm" onClick={checkAgain}>Kiểm tra lại</button>
+        <span className="lx-subtle">{t('review.ai.noResult')}</span>
+        <button type="button" className="lx-btn lx-btn--sm" onClick={checkAgain}>{t('review.ai.checkAgain')}</button>
       </div> : <div className="lx-row lx-gap-2 lx-items-center">
-        <span className="lx-subtle">Lần đánh giá #{current.generation}</span>
-        {status && <span className={`lx-badge ${status.tone}`.trim()}>{status.label}</span>}
-        {current.status === 'completed' && current.vlm?.class_name && <span>đề xuất <b>{current.vlm.class_name}</b>
-          {current.vlm.conclusion ? ` · ${CONCLUSION[current.vlm.conclusion] ?? current.vlm.conclusion}` : ''}</span>}
-        {current.status === 'completed' && !current.vlm && <span className="lx-subtle">không cần mô hình thị giác – ngôn ngữ</span>}
-        {finished && current.review_required && <span className="lx-badge lx-badge--warning">Cần người review</span>}
+        <span className="lx-subtle">{t('review.ai.generation', { n: current.generation })}</span>
+        {status && <span className={`lx-badge ${status.tone}`.trim()}>{t(status.labelKey)}</span>}
+        {current.status === 'completed' && current.vlm?.class_name && <span>{t('review.ai.suggests')} <b>{current.vlm.class_name}</b>
+          {current.vlm.conclusion ? ` · ${CONCLUSION[current.vlm.conclusion] ? t(CONCLUSION[current.vlm.conclusion]) : current.vlm.conclusion}` : ''}</span>}
+        {current.status === 'completed' && !current.vlm && <span className="lx-subtle">{t('review.ai.noVlmNeeded')}</span>}
+        {finished && current.review_required && <span className="lx-badge lx-badge--warning">{t('review.ai.reviewRequired')}</span>}
       </div>}
       {evaluation.isError && <span className="lx-subtle lx-text-11" role="alert">{errorMessage(evaluation.error)}</span>}
       {finished && current.vlm?.rationale && <div className="lx-subtle lx-text-11">{current.vlm.rationale}</div>}
-      {finished && current.reasons.length > 0 && <div className="lx-subtle lx-text-11">Lý do định tuyến: <span className="lx-mono">{current.reasons.join(', ')}</span></div>}
+      {finished && current.reasons.length > 0 && <div className="lx-subtle lx-text-11">{t('review.ai.routingReasons')} <span className="lx-mono">{current.reasons.join(', ')}</span></div>}
     </div>}
     {open && <AiReEvaluateModal candidateId={candidateId} expectedRevision={expectedRevision}
       onClose={() => setOpen(false)} onAccepted={result => { setAccepted(result); setTimedOut(false); setPollStart(0); }} />}
@@ -98,6 +103,7 @@ function AiReEvaluateModal({ candidateId, expectedRevision, onClose, onAccepted 
   onClose: () => void;
   onAccepted: (evaluation: CandidateEvaluation) => void;
 }) {
+  const t = useT();
   const dialog = React.useRef<HTMLDialogElement>(null);
   const opener = React.useRef<HTMLElement | null>(null);
   const field = React.useRef<HTMLTextAreaElement>(null);
@@ -139,26 +145,26 @@ function AiReEvaluateModal({ candidateId, expectedRevision, onClose, onAccepted 
       <div className="lx-gap">
         <header className="lx-gap__head">
           <div>
-            <h2 id="ai-reevaluate-title">Đánh giá lại bằng AI</h2>
-            <p id="ai-reevaluate-description">Tạo một lượt đánh giá mới cho candidate này. Kết quả chỉ là đề xuất của AI, không thay quyết định của người review. Lượt đánh giá cũ được giữ nguyên.</p>
+            <h2 id="ai-reevaluate-title">{t('review.ai.modal.title')}</h2>
+            <p id="ai-reevaluate-description">{t('review.ai.modal.description')}</p>
           </div>
-          <button type="button" className="lx-gap__close" aria-label="Đóng hộp thoại" disabled={busy} onClick={() => dialog.current?.close()}>×</button>
+          <button type="button" className="lx-gap__close" aria-label={t('review.ai.modal.close')} disabled={busy} onClick={() => dialog.current?.close()}>×</button>
         </header>
         <form className="lx-gap__body" noValidate onSubmit={submit}>
           <div className="lx-gap__fields">
             <div className="lx-field">
-              <label className="lx-label" htmlFor="ai-reevaluate-reason">Lý do đánh giá lại *</label>
+              <label className="lx-label" htmlFor="ai-reevaluate-reason">{t('review.ai.modal.reasonLabel')}</label>
               <textarea ref={field} className="lx-textarea" id="ai-reevaluate-reason" rows={3} maxLength={MAX_EVALUATION_REASON} value={reason}
                 onChange={event => setReason(event.target.value)} aria-invalid={invalid}
                 aria-describedby={invalid ? 'ai-reevaluate-reason-error' : 'ai-reevaluate-reason-hint'} />
-              {invalid ? <span id="ai-reevaluate-reason-error" className="lx-gap__error">Nhập lý do đánh giá lại.</span>
-                : <span id="ai-reevaluate-reason-hint" className="lx-hint">Chỉ ghi vào nhật ký kiểm toán, không gửi vào prompt. Tối đa {MAX_EVALUATION_REASON} ký tự.</span>}
+              {invalid ? <span id="ai-reevaluate-reason-error" className="lx-gap__error">{t('review.ai.modal.reasonRequired')}</span>
+                : <span id="ai-reevaluate-reason-hint" className="lx-hint">{t('review.ai.modal.reasonHint', { max: MAX_EVALUATION_REASON })}</span>}
             </div>
           </div>
-          {error && <div className="lx-gap__notice" role="alert"><strong>Không gửi được yêu cầu đánh giá lại.</strong> {error}</div>}
+          {error && <div className="lx-gap__notice" role="alert"><strong>{t('review.ai.modal.sendFailed')}</strong> {error}</div>}
           <div className="lx-gap__actions">
-            <button type="button" className="lx-btn" disabled={busy} onClick={() => dialog.current?.close()}>Hủy</button>
-            <button type="submit" className="lx-btn lx-btn--primary" disabled={busy}>{busy ? 'Đang gửi…' : 'Gửi đánh giá lại'}</button>
+            <button type="button" className="lx-btn" disabled={busy} onClick={() => dialog.current?.close()}>{t('review.ai.modal.cancel')}</button>
+            <button type="submit" className="lx-btn lx-btn--primary" disabled={busy}>{busy ? t('review.ai.modal.sending') : t('review.ai.modal.submit')}</button>
           </div>
         </form>
       </div>

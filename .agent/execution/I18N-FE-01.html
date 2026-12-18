@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>I18N-FE-01 Đa ngôn ngữ cho frontend (vi, en) — LabelX</title>
+<meta name="labelx:id" content="I18N-FE-01">
+<meta name="labelx:title" content="I18N-FE-01 Đa ngôn ngữ cho frontend (vi, en)">
+<meta name="labelx:type" content="execution">
+<meta name="labelx:domain" content="frontend">
+<meta name="labelx:module" content="frontend">
+<meta name="labelx:tags" content="[i18n, frontend, localization]">
+<meta name="labelx:priority" content="2">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+ onload="renderMathInElement(document.querySelector('article'),{delimiters:[{left:'$$',right:'$$',display:true},{left:'$',right:'$',display:false}],ignoredTags:['script','noscript','style','textarea','pre','code'],throwOnError:false})"></script>
+<script type="module">import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+mermaid.initialize({startOnLoad:true,securityLevel:"strict",theme:"neutral"});</script>
+<style>
+:root{--canvas:#f6f7f9;--surface:#fff;--sunken:#f3f4f6;--selected:#eef1f5;--border:#e3e6ea;
+--ink:#1a1d23;--muted:#4b5262;--subtle:#6b7280;--primary:#1f2933;--brand:#d1202d;--info:#1d5ea8;
+--warn:#8a5300;--warn-soft:#fdf2d8;--neutral-soft:#eceef2;
+--font:Inter,"Segoe UI",system-ui,-apple-system,sans-serif;--mono:"JetBrains Mono",ui-monospace,Consolas,monospace}
+*{box-sizing:border-box}body{margin:0;background:var(--canvas);color:var(--ink);font:15px/1.6 var(--font)}
+.top{position:sticky;top:0;z-index:5;height:48px;background:var(--primary);color:#fff;display:flex;align-items:center;
+gap:14px;padding:0 24px;font-size:13px}.logo{font-weight:800;font-size:17px}.logo b{color:var(--brand)}
+.top a{color:#cfd4dc;text-decoration:none}.top a:hover{color:#fff}.top .sp{flex:1}
+main{max-width:1100px;margin:24px auto;padding:0 24px 64px}
+article{background:var(--surface);border:1px solid var(--border);padding:8px 32px 28px}
+.meta{display:grid;grid-template-columns:120px 1fr;gap:2px 12px;font-size:12.5px;color:var(--subtle);
+border:1px solid var(--border);background:var(--sunken);padding:8px 12px;margin:16px 0}
+.meta b{color:var(--muted);font-weight:600}
+h1{font-size:24px;line-height:1.25;margin:20px 0 12px}h2{font-size:19px;margin:28px 0 8px;padding-bottom:6px;
+border-bottom:1px solid var(--border)}h3{font-size:16px;margin:22px 0 6px}h4{font-size:15px}
+a{color:var(--info)}code{font-family:var(--mono);font-size:.86em;background:var(--sunken);padding:1px 4px}
+pre{background:var(--sunken);border:1px solid var(--border);padding:10px 12px;overflow:auto}pre code{background:none;padding:0}
+table{border-collapse:collapse;width:100%;font-size:13.5px;margin:12px 0;display:block;overflow-x:auto}
+th{background:var(--sunken);text-align:left;font-size:12px;text-transform:uppercase;color:var(--subtle);font-weight:600}
+th,td{border:1px solid var(--border);padding:6px 8px;vertical-align:top}
+blockquote{margin:12px 0;padding:8px 14px;border-left:3px solid var(--warn);background:var(--warn-soft)}
+pre.mermaid{background:var(--surface);text-align:center;border:1px solid var(--border)}
+.toc{font-size:13px;border:1px solid var(--border);padding:8px 14px;margin:12px 0}
+.toc ul{margin:2px 0;padding-left:18px}
+ul.dir{columns:2;font-size:14px}
+@media print{.top{display:none}article{border:0}}
+</style></head>
+<body><header class="top"><span class="logo">Label<b>X</b></span><span>.agent / templates / I18N-FE-01</span><span class="sp"></span></header>
+<main><article>
+<div class="meta"><b>id</b><span>I18N-FE-01</span><b>title</b><span>Đa ngôn ngữ cho frontend (vi, en)</span><b>type</b><span>execution</span><b>domain</b><span>frontend</span><b>module</b><span>frontend</span><b>tags</b><span>[i18n, frontend, localization]</span><b>priority</b><span>3</span></div>
+<h1 id="I18N-FE-01">I18N-FE-01 — Đa ngôn ngữ cho frontend (vi, en)</h1>
+<h2 id="record-metadata">Record Metadata</h2>
+<ul>
+<li><strong>Task ID</strong>: <code>I18N-FE-01</code></li>
+<li><strong>Epic ID</strong>: none (yêu cầu trực tiếp của người dùng/PO trong phiên demo; chưa thuộc epic nào)</li>
+<li><strong>Owner</strong>: toilatrung (phê duyệt bằng lời trong phiên làm việc: "Task riêng, tôi duyệt")</li>
+<li><strong>Status</strong>: <code>review</code></li>
+<li><strong>Created Date</strong>: 2026-12-18</li>
+<li><strong>Priority</strong>: 3</li>
+</ul>
+<h2 id="objective">Objective</h2>
+<p>Giao diện LabelX có đủ 100% tiếng Việt và 100% tiếng Anh, chuyển ngôn ngữ bằng nút VI/EN (lưu cookie và localStorage), mặc định tiếng Việt.</p>
+<h2 id="scope">Scope</h2>
+<h3 id="included">Included</h3>
+<ul>
+<li>Lõi i18n tự viết trong <code>src/frontend/src/lib/i18n</code> (từ điển, provider, hook <code>useI18n</code>, định dạng số/ngày giờ theo locale); không thêm thư viện.</li>
+<li>Mọi màn hình hiện có: login, điều hướng, Overview, Analysis, Review, Escalations, Calibration, Reports, Configuration, API Explorer.</li>
+<li>Thông báo lỗi backend có <code>code</code> ánh xạ sang chuỗi i18n; không có <code>code</code> thì giữ nguyên <code>message</code>.</li>
+<li>Test quét chuỗi hard-code: <code>src/__tests__/i18n-hardcoded-strings.test.ts</code>.</li>
+</ul>
+<h3 id="excluded">Excluded</h3>
+<ul>
+<li>Dữ liệu do backend trả về (tên, mô tả quy tắc, ma trận phân quyền) và dữ liệu mẫu/ví dụ payload của API Explorer.</li>
+<li>Route mock <code>src/app/api/**</code> (đóng vai backend).</li>
+</ul>
+<h2 id="preconditions">Preconditions</h2>
+<ul><li>[x] Quyết định stack DEC-001 không đổi: không thêm framework hoặc thư viện chính.</li></ul>
+<h2 id="related-files">Related Files</h2>
+<ul>
+<li><strong>Decisions</strong>: <code>.agent/governance/decisions/DEC-001.html</code></li>
+<li><strong>Reports</strong>: <code>.agent/reports/implementation/I18N-FE-01.html</code></li>
+</ul>
+<h2 id="acceptance-criteria">Acceptance Criteria</h2>
+<ul>
+<li>[x] Chuyển được EN/VI ở mọi màn hình; test quét chuỗi hard-code qua.</li>
+<li>[x] <code>npm run lint</code>, <code>npm run typecheck</code>, <code>npm test</code> trong <code>src/frontend</code> qua (trừ một test có sẵn lỗi trên develop, xem report).</li>
+<li>[x] Kiểm thủ công trên trình duyệt ở cả hai ngôn ngữ.</li>
+</ul>
+<h2 id="verification-requirements">Verification Requirements</h2>
+<ul>
+<li><strong>Automated Checks</strong>: <code>npm run lint</code>, <code>npm run typecheck</code>, <code>npm test</code></li>
+<li><strong>Manual Checks</strong>: đổi ngôn ngữ và duyệt mọi route, quét ký tự tiếng Việt ở bản EN</li>
+<li><strong>Expected Evidence</strong>: <code>.agent/reports/implementation/I18N-FE-01.html</code></li>
+</ul>
+<h2 id="completion-criteria">Completion Criteria</h2>
+<ul><li>[x] Report đã lưu; PR vào <code>develop</code> chờ duyệt theo CR-102.</li></ul>
+<h2 id="forbidden-actions">Forbidden Actions</h2>
+<ul><li>Không đổi framework/thư viện chính; không push trực tiếp vào <code>develop</code>.</li></ul>
+<h2 id="output-requirements">Output Requirements</h2>
+<ul><li>Đăng ký task vào <code>.agent/execution/task-board.html</code> khi người duyệt (PO/Hà) đồng ý.</li></ul>
+</article></main></body></html>

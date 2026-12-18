@@ -20,11 +20,11 @@ describe('TopBar permissions', () => {
     await api.signIn(username);
     render(<AuthProvider><TopBar /></AuthProvider>);
     await waitFor(() => expect(screen.getByText(/mẫu/)).toBeDefined());
-    expect(!!screen.queryByText('Quality Analysis')).toBe(analysis);
-    expect(!!screen.queryByText('Review Center')).toBe(review);
-    expect(!!screen.queryByText('Configuration')).toBe(configuration);
-    if (guidelines) fireEvent.click(screen.getByRole('button', { name: 'Configuration' }));
-    const guidelineLink = screen.queryByRole('menuitem', { name: 'Models & Guidelines' });
+    expect(!!screen.queryByText('Phân tích chất lượng')).toBe(analysis);
+    expect(!!screen.queryByText('Trung tâm Review')).toBe(review);
+    expect(!!screen.queryByText('Cấu hình')).toBe(configuration);
+    if (guidelines) fireEvent.click(screen.getByRole('button', { name: 'Cấu hình' }));
+    const guidelineLink = screen.queryByRole('menuitem', { name: 'Mô hình & Guideline' });
     expect(!!guidelineLink).toBe(guidelines);
     if (guidelineLink) expect(guidelineLink.getAttribute('href')).toBe('/configuration/guidelines');
   });
@@ -34,8 +34,8 @@ describe('TopBar permissions', () => {
     await api.signIn('reviewer');
     render(<AuthProvider><TopBar /></AuthProvider>);
     await screen.findByText('Người kiểm tra mẫu');
-    fireEvent.click(screen.getByText('Overview'));
-    expect(screen.getByText('Quality Summary')).toBeDefined();
+    fireEvent.click(screen.getByText('Tổng quan'));
+    expect(screen.getByText('Tóm tắt chất lượng')).toBeDefined();
     fireEvent.click(screen.getByText('Người kiểm tra mẫu'));
     expect(screen.queryByText('Thử nghiệm vai trò')).toBeNull();
     fireEvent.click(screen.getByText('Đăng xuất'));
@@ -52,14 +52,14 @@ describe('TopBar permissions', () => {
     const api = installMockAuthApi(); await api.signIn('reviewer');
     render(<AuthProvider><TopBar /></AuthProvider>);
     await screen.findByText('Người kiểm tra mẫu');
-    const trigger = screen.getByRole('button', { name: 'Configuration' });
+    const trigger = screen.getByRole('button', { name: 'Cấu hình' });
     fireEvent.click(trigger);
-    expect(screen.getByRole('menuitem', { name: 'Models & Guidelines' })).toBeDefined();
-    expect(screen.queryByRole('menuitem', { name: 'Workflow & Permissions' })).toBeNull();
-    const item = screen.getByRole('menuitem', { name: 'Rules & Thresholds' });
+    expect(screen.getByRole('menuitem', { name: 'Mô hình & Guideline' })).toBeDefined();
+    expect(screen.queryByRole('menuitem', { name: 'Quy trình & Phân quyền' })).toBeNull();
+    const item = screen.getByRole('menuitem', { name: 'Quy tắc & Ngưỡng' });
     item.focus();
     fireEvent.keyDown(item, { key: 'ArrowDown' });
-    expect(document.activeElement).toBe(screen.getByRole('menuitem', { name: 'Models & Guidelines' }));
+    expect(document.activeElement).toBe(screen.getByRole('menuitem', { name: 'Mô hình & Guideline' }));
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(screen.queryByRole('menu')).toBeNull();
     expect(document.activeElement).toBe(trigger);
@@ -69,7 +69,7 @@ describe('TopBar permissions', () => {
     const api = installMockAuthApi(); await api.signIn('reviewer');
     render(<AuthProvider><TopBar /></AuthProvider>);
     await screen.findByText('Người kiểm tra mẫu');
-    fireEvent.click(screen.getByRole('button', { name: 'Overview' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Tổng quan' }));
     expect(screen.getByRole('menu')).toBeDefined();
     fireEvent.pointerDown(document.body);
     expect(screen.queryByRole('menu')).toBeNull();
@@ -78,22 +78,22 @@ describe('TopBar permissions', () => {
   it.each([
     ['admin', true], ['qalead', true], ['qcadmin', true], ['reviewer', true], ['annotator', true],
     ['productowner', false], ['modelowner', false],
-  ] as const)('shows Calibration & Audit with real routes only to %s when permitted', async (username, allowed) => {
+  ] as const)('shows Hiệu chỉnh & Kiểm toán with real routes only to %s when permitted', async (username, allowed) => {
     const api = installMockAuthApi(); await api.signIn(username);
     render(<AuthProvider><TopBar /></AuthProvider>);
     await waitFor(() => expect(screen.getByText(/mẫu/)).toBeDefined());
-    expect(!!screen.queryByRole('button', { name: 'Calibration & Audit' })).toBe(allowed);
+    expect(!!screen.queryByRole('button', { name: 'Hiệu chỉnh & Kiểm toán' })).toBe(allowed);
     if (!allowed) return;
-    fireEvent.click(screen.getByRole('button', { name: 'Calibration & Audit' }));
-    const hrefs = ['Performance Evaluation', 'Ground Truth Benchmark', 'Audit Sampling', 'Calibration']
+    fireEvent.click(screen.getByRole('button', { name: 'Hiệu chỉnh & Kiểm toán' }));
+    const hrefs = ['Đánh giá hiệu quả', 'Ground Truth Benchmark', 'Lấy mẫu kiểm toán', 'Hiệu chỉnh']
       .map((name) => screen.getByRole('menuitem', { name: new RegExp(`^${name}`) }).getAttribute('href'));
     expect(hrefs).toEqual(['/calibration/performance', '/calibration/benchmark', '/calibration/audit-sampling', '/calibration/calibration']);
   });
 
-  it('links Reports & Releases and exposes the user menu items from the design', async () => {
+  it('links Báo cáo & Phát hành and exposes the user menu items from the design', async () => {
     const api = installMockAuthApi(); await api.signIn('qalead');
     render(<AuthProvider><TopBar /></AuthProvider>);
-    const link = await screen.findByRole('link', { name: 'Reports & Releases' });
+    const link = await screen.findByRole('link', { name: 'Báo cáo & Phát hành' });
     expect(link.getAttribute('href')).toBe('/reports');
     fireEvent.click(document.querySelector('[aria-controls="nav-menu-user"]') as HTMLElement);
     expect(screen.getByRole('menuitem', { name: 'Hồ sơ' })).toBeDefined();

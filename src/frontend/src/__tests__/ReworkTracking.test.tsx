@@ -83,10 +83,10 @@ async function setup(username: string) {
   return api;
 }
 
-describe('Rework Tracking (FE-06)', () => {
+describe('Theo dõi sửa lỗi (FE-06)', () => {
   it('renders the design layout with live rework API data', async () => {
     const api = await setup('reviewer');
-    expect(await screen.findByRole('heading', { name: 'Rework Tracking' })).toBeDefined();
+    expect(await screen.findByRole('heading', { name: 'Theo dõi sửa lỗi' })).toBeDefined();
     expect(screen.getByText('Tổng yêu cầu sửa')).toBeDefined();
     expect(await screen.findByText('86.0%')).toBeDefined();
     expect(screen.getByText('74 / 86 yêu cầu đã đóng')).toBeDefined();
@@ -100,12 +100,12 @@ describe('Rework Tracking (FE-06)', () => {
 
   it('allows annotators to see their assigned rework without create permission', async () => {
     const api = await setup('annotator');
-    expect(await screen.findByRole('heading', { name: 'Rework Tracking' })).toBeDefined();
+    expect(await screen.findByRole('heading', { name: 'Theo dõi sửa lỗi' })).toBeDefined();
     expect(await screen.findByText('RW-0212')).toBeDefined();
     expect(screen.queryByRole('button', { name: 'Tạo rework' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Chi tiết' }));
     expect(await screen.findByRole('heading', { name: 'Chi tiết RW-0212' })).toBeDefined();
-    fireEvent.click(await screen.findByRole('button', { name: 'Đọc revision hiện tại' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Đọc bản sửa đổi hiện tại' }));
     expect(await screen.findByText('a'.repeat(64))).toBeDefined();
     fireEvent.click(screen.getByRole('button', { name: 'Xác nhận đã sửa' }));
     await waitFor(() => expect(api.fetchSpy.mock.calls.some(([request]) =>
@@ -117,7 +117,7 @@ describe('Rework Tracking (FE-06)', () => {
     await screen.findByText('RW-0212');
     fireEvent.click(screen.getByRole('button', { name: 'Tạo rework' }));
     fireEvent.change(screen.getByLabelText('Issue ID *'), { target: { value: '99' } });
-    fireEvent.change(screen.getByLabelText('Annotator User ID *'), { target: { value: '5' } });
+    fireEvent.change(screen.getByLabelText('ID người dùng Annotator *'), { target: { value: '5' } });
     fireEvent.change(screen.getByLabelText('Việc cần sửa *'), { target: { value: 'Sửa nhãn đối tượng' } });
     fireEvent.change(screen.getByLabelText('Hạn xử lý *'), { target: { value: '2026-10-20T08:00' } });
     fireEvent.change(screen.getByLabelText('Liên kết CVAT *'), { target: { value: 'https://cvat.example/tasks/99' } });

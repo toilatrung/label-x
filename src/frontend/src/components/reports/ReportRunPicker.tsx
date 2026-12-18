@@ -6,6 +6,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '@/lib/auth/auth-context';
 import { errorMessage } from '@/lib/api/errors';
 import { DatasetPicker } from '@/lib/execution/DatasetPicker';
+import { useT } from '@/lib/i18n';
 import { listRuns, runStatusLabel } from '@/lib/execution/api';
 
 /** Run đang xem lấy từ `?run=` (cùng quy ước với Execution History). */
@@ -17,6 +18,7 @@ export function useSelectedRunId(): number | null {
 
 /** Chọn Dataset rồi Quality Control Run; ghi lựa chọn vào `?run=` để header và body đọc chung. */
 export function ReportRunPicker() {
+  const t = useT();
   const router = useRouter();
   const pathname = usePathname();
   const { session, datasetId } = useAuth();
@@ -34,20 +36,20 @@ export function ReportRunPicker() {
     <div className="lx-grid lx-grid--2">
       <DatasetPicker onChange={() => select(null)} />
       <div className="lx-field">
-        <label className="lx-label" htmlFor="report-run">Quality Control Run</label>
+        <label className="lx-label" htmlFor="report-run">{t('reports.qcRun')}</label>
         <select id="report-run" className="lx-select" value={runId ?? ''} disabled={datasetId === null && runId === null}
           onChange={(e) => select(e.target.value ? Number(e.target.value) : null)}>
-          <option value="">Chọn Quality Control Run</option>
+          <option value="">{t('reports.picker.choose')}</option>
           {!known && runId !== null && <option value={runId}>#QC-{runId}</option>}
-          {options.map((r) => <option key={r.id} value={r.id}>#QC-{r.id} · {runStatusLabel[r.status]}</option>)}
+          {options.map((r) => <option key={r.id} value={r.id}>#QC-{r.id} · {t(runStatusLabel[r.status])}</option>)}
         </select>
-        {runs.isLoading && <span className="lx-hint">Đang tải danh sách run…</span>}
+        {runs.isLoading && <span className="lx-hint">{t('reports.picker.loading')}</span>}
         {runs.isError && (
           <span className="lx-hint" role="alert">
-            {errorMessage(runs.error)} <button type="button" className="lx-btn lx-btn--sm" onClick={() => void runs.refetch()}>Thử lại</button>
+            {errorMessage(runs.error)} <button type="button" className="lx-btn lx-btn--sm" onClick={() => void runs.refetch()}>{t('reports.retry')}</button>
           </span>
         )}
-        {runs.data && options.length === 0 && <span className="lx-hint">Chưa có Quality Control Run trong Dataset này.</span>}
+        {runs.data && options.length === 0 && <span className="lx-hint">{t('reports.picker.empty')}</span>}
       </div>
     </div>
   );

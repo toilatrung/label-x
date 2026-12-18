@@ -1,5 +1,6 @@
 import { apiClient, ApiRequestError } from '@/lib/api/client';
 import type { components } from '@/lib/api/contract';
+import { DEFAULT_LOCALE, makeT, type TFunction } from '@/lib/i18n';
 
 /**
  * Evidence AI mới nhất của một issue (classifier hoặc Qwen), do backend MBE-01 trả trong
@@ -55,7 +56,8 @@ export interface WorkspacePrediction {
   confidence?: number;
 }
 
-export function workspacePredictions(data: FrameWorkspace): WorkspacePrediction[] {
+/** `t` is optional so existing callers keep the default (Vietnamese) second-model tag; ReviewCanvas re-translates it anyway. */
+export function workspacePredictions(data: FrameWorkspace, t: TFunction = makeT(DEFAULT_LOCALE)): WorkspacePrediction[] {
   const predictions: WorkspacePrediction[] = [];
   for (const candidate of data.predictions ?? []) {
     const issueId = data.ai_evidence?.find(e => e.candidate_id === candidate.candidate_id)?.issue_id ?? null;
@@ -88,7 +90,7 @@ export function workspacePredictions(data: FrameWorkspace): WorkspacePrediction[
     const bbox = evidenceBox ?? reviewBBox(issue?.anchor.bbox);
     if (!bbox) continue;
     predictions.push({ id: `${item.source}-${item.evaluation_id}`, issueId: item.issue_id, bbox,
-      label: item.suggestion.class_name, source: `${item.source === 'gemini' ? 'Gemini' : 'Qwen'} · mô hình 2` });
+      label: item.suggestion.class_name, source: `${item.source === 'gemini' ? 'Gemini' : 'Qwen'} · ${t('review.canvas.secondModel')}` });
   }
   return predictions;
 }

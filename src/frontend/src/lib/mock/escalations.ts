@@ -5,6 +5,5 @@
 export type EscalationsTabKey = 'gaps' | 'cases' | 'adj';
 export type Tone = 'info' | 'warning' | 'success' | '';
 
-export const LIST_TIP = 'Phân xử các case liên quan';
 
 export interface ListRow { a: string; b: string; c: string; d: string; e: string; tone: Tone }

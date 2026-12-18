@@ -15,15 +15,17 @@ import { ApiRequestError, errorMessage } from '@/lib/api/errors';
 import { useLatestRun } from '@/lib/overview/api';
 import { runStatusLabel } from '@/lib/execution/api';
 import { snapshotCode } from '@/lib/format';
+import { translate, useI18n, type MessageKey } from '@/lib/i18n';
 
 type DatasetResolution =
   | { authUserId: number | null; requestedId: null; status: 'idle' }
   | { authUserId: number | null; requestedId: number; status: 'loading' }
   | { authUserId: number | null; requestedId: number; status: 'resolved'; dataset: Dataset }
   | { authUserId: number | null; requestedId: number; status: 'revoked' }
-  | { authUserId: number | null; requestedId: number; status: 'error'; message: string; isForbidden: boolean };
+  | { authUserId: number | null; requestedId: number; status: 'error'; messageKey: MessageKey | null; message: string; isForbidden: boolean };
 
 function OverviewContent() {
+  const { t } = useI18n();
   const router = useRouter();
   const searchParams = useSearchParams();
   const viewParam = searchParams.get('view');
@@ -170,7 +172,8 @@ function OverviewContent() {
                 authUserId: targetUserId,
                 requestedId: resolvedTargetId,
                 status: 'error',
-                message: 'Phát hiện vòng lặp phân trang từ server khi xác minh Dataset.',
+                messageKey: 'overview.page.paginationLoop',
+                message: '',
                 isForbidden: false,
               });
               return;
@@ -204,9 +207,8 @@ function OverviewContent() {
           authUserId: targetUserId,
           requestedId: resolvedTargetId,
           status: 'error',
-          message: isForbidden
-            ? 'Bạn không có quyền truy cập thông tin Dataset này.'
-            : errorMessage(err) || 'Không thể tải thông tin Dataset từ server.',
+          messageKey: isForbidden ? 'overview.page.forbidden' : null,
+          message: isForbidden ? '' : errorMessage(err) || translate('overview.page.loadFailed'),
           isForbidden,
         });
       }
@@ -258,9 +260,9 @@ function OverviewContent() {
     datasetIdOverride: effectiveStatus === 'revoked' ? null : datasetId,
     guidelineVersion: currentDataset?.guideline_version ?? '—',
     taxonomyVersion: currentDataset?.taxonomy_version ?? '—',
-    activeRun: contextRun ? `#${contextRun.id} · ${runStatusLabel[contextRun.status] ?? contextRun.status}` : 'Chưa chọn',
+    activeRun: contextRun ? `#${contextRun.id} · ${t(runStatusLabel[contextRun.status])}` : t('overview.page.notSelected'),
     runState: contextRun ? RUN_STATE[contextRun.status] : undefined,
-    snapshotName: contextRun ? snapshotCode(contextRun.snapshot_id) : 'Chưa chọn',
+    snapshotName: contextRun ? snapshotCode(contextRun.snapshot_id) : t('overview.page.notSelected'),
   };
 
   return (
@@ -270,18 +272,18 @@ function OverviewContent() {
           <QualitySummary currentDataset={null} />
         ) : effectiveStatus === 'loading' ? (
           <div className="lx-card lx-state--card-muted">
-            Đang xác minh thông tin Dataset #{datasetId}...
+            {t('overview.page.verifying', { id: datasetId })}
           </div>
         ) : effectiveStatus === 'revoked' ? (
           <>
             <div className="lx-card lx-state--card lx-mb-4">
-              <h2 className="lx-h2">Dataset không khả dụng</h2>
+              <h2 className="lx-h2">{t('overview.page.revokedTitle')}</h2>
               <p className="lx-lead lx-mt-2">
-                Dataset đã chọn không tồn tại hoặc tài khoản của bạn không còn quyền truy cập trong phạm vi này.
+                {t('overview.page.revokedBody')}
               </p>
               <div className="lx-mt-4">
                 <button type="button" className="lx-btn lx-btn--primary" onClick={handleSelectAnother}>
-                  Chọn Dataset khác
+                  {t('overview.page.chooseAnother')}
                 </button>
               </div>
             </div>
@@ -290,18 +292,18 @@ function OverviewContent() {
         ) : effectiveStatus === 'error' && resolution.status === 'error' ? (
           <>
             <div className="lx-card lx-state--card lx-mb-4">
-              <h2 className="lx-h2 lx-text-danger">Lỗi kiểm tra quyền Dataset</h2>
+              <h2 className="lx-h2 lx-text-danger">{t('overview.page.errorTitle')}</h2>
               <p className="lx-lead lx-mt-2">
-                {resolution.message}
+                {resolution.messageKey ? t(resolution.messageKey) : resolution.message}
               </p>
               <div className="lx-mt-4 lx-row lx-justify-center">
                 {!resolution.isForbidden && (
                   <button type="button" className="lx-btn lx-mr-3" onClick={handleRetry}>
-                    Thử lại
+                    {t('overview.page.retry')}
                   </button>
                 )}
                 <button type="button" className="lx-btn lx-btn--primary" onClick={handleSelectAnother}>
-                  Về danh sách Dataset
+                  {t('overview.page.backToList')}
                 </button>
               </div>
             </div>
@@ -323,13 +325,17 @@ function OverviewContent() {
   );
 }
 
+function LoadingText() {
+  return <>{useI18n().t('overview.page.loading')}</>;
+}
+
 export default function Home() {
   return (
     <AuthGuard>
       <Suspense
         fallback={
           <div className="lx lx-minh-screen lx-bg-canvas lx-p-6">
-            <span className="lx-hint">Đang tải...</span>
+            <span className="lx-hint"><LoadingText /></span>
           </div>
         }
       >

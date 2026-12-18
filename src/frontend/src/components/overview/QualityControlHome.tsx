@@ -8,6 +8,7 @@ import { errorMessage } from '@/lib/api/errors';
 import { useQueryClient } from '@tanstack/react-query';
 import { DatasetHomeRow } from './DatasetHomeRow';
 import { formatRelativeTime } from '@/lib/format';
+import { translate, useI18n } from '@/lib/i18n';
 
 /** Thời điểm hiện tại, cập nhật định kỳ để nhãn "x phút trước" không đứng yên. */
 function useNow(intervalMs: number): number {
@@ -24,6 +25,7 @@ interface QualityControlHomeProps {
 }
 
 export function QualityControlHome({ onDatasetSelect }: QualityControlHomeProps) {
+  const { t, locale } = useI18n();
   const router = useRouter();
   const queryClient = useQueryClient();
   const { user, datasetId, setDatasetId, isLoading: isAuthLoading } = useAuth();
@@ -119,7 +121,7 @@ export function QualityControlHome({ onDatasetSelect }: QualityControlHomeProps)
 
     if (seenCursorsRef.current.has(targetCursor)) {
       lastAttemptedCursorRef.current = targetCursor;
-      setPaginationError('Phát hiện vòng lặp phân trang từ server khi tìm kiếm.');
+      setPaginationError(translate('overview.home.searchLoop'));
       setIsScanningSearch(false);
       return;
     }
@@ -144,7 +146,7 @@ export function QualityControlHome({ onDatasetSelect }: QualityControlHomeProps)
         const next = cursorFrom(page.next);
         if (next && (seenCursorsRef.current.has(next) || next === targetCursor)) {
           lastAttemptedCursorRef.current = next;
-          setPaginationError('Phát hiện vòng lặp phân trang từ server khi tìm kiếm.');
+          setPaginationError(translate('overview.home.searchLoop'));
           setNextCursor(undefined);
           setIsScanningSearch(false);
           return;
@@ -158,7 +160,7 @@ export function QualityControlHome({ onDatasetSelect }: QualityControlHomeProps)
         }
         if (!isMountedRef.current || gen !== currentGen.current) return;
         lastAttemptedCursorRef.current = targetCursor;
-        setPaginationError(`Lỗi khi quét các trang tiếp theo: ${errorMessage(err)}`);
+        setPaginationError(translate('overview.home.scanError', { error: errorMessage(err) }));
         setIsScanningSearch(false);
       });
   }, [searchQuery, nextCursor, isLoading]);
@@ -173,7 +175,7 @@ export function QualityControlHome({ onDatasetSelect }: QualityControlHomeProps)
     const gen = currentGen.current;
 
     if (seenCursorsRef.current.has(targetCursor)) {
-      setPaginationError('Phát hiện vòng lặp phân trang từ server.');
+      setPaginationError(translate('overview.page.paginationLoopShort'));
       return;
     }
 
@@ -194,7 +196,7 @@ export function QualityControlHome({ onDatasetSelect }: QualityControlHomeProps)
       const next = cursorFrom(page.next);
       if (next && (seenCursorsRef.current.has(next) || next === targetCursor)) {
         lastAttemptedCursorRef.current = targetCursor;
-        setPaginationError('Phát hiện vòng lặp phân trang từ server.');
+        setPaginationError(translate('overview.page.paginationLoopShort'));
         setNextCursor(undefined);
         return;
       }
@@ -202,7 +204,7 @@ export function QualityControlHome({ onDatasetSelect }: QualityControlHomeProps)
     } catch (err: unknown) {
       if (!isMountedRef.current || gen !== currentGen.current) return;
       lastAttemptedCursorRef.current = targetCursor;
-      setPaginationError(`Không thể tải thêm trang: ${errorMessage(err)}`);
+      setPaginationError(translate('overview.home.loadMoreError', { error: errorMessage(err) }));
     } finally {
       if (gen === currentGen.current) {
         inFlightCursorRef.current = null;
@@ -274,17 +276,17 @@ export function QualityControlHome({ onDatasetSelect }: QualityControlHomeProps)
       {/* Header */}
       <div className="lx-head">
         <div className="lx-head__text">
-          <h1 className="lx-h1">Quality Control Home</h1>
+          <h1 className="lx-h1">{t('layout.nav.home')}</h1>
           <p className="lx-lead">
-            Chọn một Dataset để đặt ngữ cảnh làm việc chung cho toàn bộ module. Mọi màn hình, Quality Control Run và nhật ký kiểm toán đều gắn với Dataset và phạm vi đã chọn.
+            {t('overview.home.lead')}
           </p>
         </div>
         <div className="lx-actions">
           <span className="lx-hint">
-            Đồng bộ CVAT {syncedAt === null ? '—' : formatRelativeTime(syncedAt, now)}
+            {t('overview.home.synced', { when: syncedAt === null ? '—' : formatRelativeTime(syncedAt, now, locale) })}
           </span>
           <button type="button" className="lx-btn" onClick={handleSync}>
-            Đồng bộ lại
+            {t('overview.home.resync')}
           </button>
         </div>
       </div>
@@ -300,29 +302,29 @@ export function QualityControlHome({ onDatasetSelect }: QualityControlHomeProps)
             </svg>
             <input
               type="search"
-              aria-label="Tìm dataset"
-              placeholder="Tìm dataset, version, CVAT project…"
+              aria-label={t('overview.home.searchLabel')}
+              placeholder={t('overview.home.searchPlaceholder')}
               value={searchQuery}
               onChange={handleSearchChange}
             />
           </label>
           <span className="lx-hint">
             {isScanningSearch
-              ? `Đang tìm kiếm… (${filteredDatasets.length} / ${datasets.length} dataset)`
-              : `${filteredDatasets.length} / ${datasets.length} dataset`}
+              ? t('overview.home.searching', { shown: filteredDatasets.length, total: datasets.length })
+              : t('overview.home.count', { shown: filteredDatasets.length, total: datasets.length })}
           </span>
         </div>
 
         {isLoading ? (
           <div className="lx-state--card-muted">
-            Đang tải danh sách Dataset...
+            {t('overview.home.loading')}
           </div>
         ) : null}
 
         {initialError && !isLoading && (
           <div className="lx-state--card" role="alert">
-            <div className="lx-text-danger lx-mb-3">Không thể tải danh sách Dataset: {initialError}</div>
-            <button type="button" className="lx-btn lx-btn--sm" onClick={handleRetryInitial}>Thử lại</button>
+            <div className="lx-text-danger lx-mb-3">{t('overview.home.loadError', { error: initialError })}</div>
+            <button type="button" className="lx-btn lx-btn--sm" onClick={handleRetryInitial}>{t('overview.home.retry')}</button>
           </div>
         )}
 
@@ -337,22 +339,22 @@ export function QualityControlHome({ onDatasetSelect }: QualityControlHomeProps)
                   className="lx-btn lx-btn--sm"
                   onClick={handleRetryPagination}
                 >
-                  Thử lại tải trang
+                  {t('overview.home.retryPage')}
                 </button>
               </div>
             ) : isScanningSearch ? (
               <div className="lx-state--card-muted">
-                Đang tìm kiếm thêm trên các trang tiếp theo…
+                {t('overview.home.scanning')}
               </div>
             ) : (
               <div className="lx-state--card-muted">
-                <div>Không tìm thấy Dataset phù hợp với từ khóa &ldquo;{searchQuery}&rdquo;.</div>
+                <div>{t('overview.home.noMatch', { query: searchQuery })}</div>
                 <button
                   type="button"
                   className="lx-btn lx-btn--sm lx-mt-3"
                   onClick={() => setSearchQuery('')}
                 >
-                  Xóa bộ lọc tìm kiếm
+                  {t('overview.home.clearSearch')}
                 </button>
               </div>
             )
@@ -362,11 +364,11 @@ export function QualityControlHome({ onDatasetSelect }: QualityControlHomeProps)
                 <thead>
                   <tr>
                     <th>Dataset</th>
-                    <th className="r">Task / Job</th>
+                    <th className="r">{t('overview.home.col.taskJob')}</th>
                     <th className="r">Frame</th>
-                    <th>Quality Control Run gần nhất</th>
-                    <th className="r">Coverage</th>
-                    <th className="r">Issue đang mở</th>
+                    <th>{t('overview.home.col.latestRun')}</th>
+                    <th className="r">{t('common.term.coverage')}</th>
+                    <th className="r">{t('overview.home.col.openIssues')}</th>
                     <th>Gate</th>
                     <th></th>
                   </tr>
@@ -389,7 +391,7 @@ export function QualityControlHome({ onDatasetSelect }: QualityControlHomeProps)
 
         {isEmpty && (
           <div className="lx-state--card-muted">
-            Chưa có Dataset nào trong phạm vi quyền của bạn. Dataset xuất hiện ở đây sau khi CVAT Project được đồng bộ.
+            {t('overview.home.empty')}
           </div>
         )}
 
@@ -403,7 +405,7 @@ export function QualityControlHome({ onDatasetSelect }: QualityControlHomeProps)
               onClick={handleRetryPagination}
               disabled={isLoadingMore}
             >
-              Thử lại tải trang
+              {t('overview.home.retryPage')}
             </button>
           </div>
         )}
@@ -417,14 +419,14 @@ export function QualityControlHome({ onDatasetSelect }: QualityControlHomeProps)
               onClick={() => void loadMore()}
               disabled={isLoadingMore || isScanningSearch}
             >
-              {isLoadingMore || isScanningSearch ? 'Đang tải thêm…' : 'Tải thêm dataset'}
+              {isLoadingMore || isScanningSearch ? t('overview.home.loadingMore') : t('overview.home.loadMore')}
             </button>
           </div>
         )}
 
         {/* Table footer */}
         <div className="lx-table__foot">
-          <b>Dataset = CVAT Project + Version.</b> Dataset được đồng bộ từ CVAT, gồm cấu trúc Project, Task, Job và Frame. Quality Control chỉ đọc cấu trúc này; mọi thao tác tạo, sửa hoặc xoá annotation đều thực hiện trực tiếp trên CVAT.
+          <b>{t('overview.home.footBold')}</b> {t('overview.home.foot')}
         </div>
       </section>
     </>

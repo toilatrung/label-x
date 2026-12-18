@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { useAuth } from '@/lib/auth/auth-context';
 import { canAccessConfiguration } from '@/lib/auth/roles';
+import { useI18n, type MessageKey } from '@/lib/i18n';
 import { ConfigTabs, EditIconButton } from './ConfigTabs';
 import { VlmSettingsModal } from './VlmSettingsModal';
 import { getVlmSettings, type VlmSettings } from '@/lib/configuration/vlm-api';
@@ -13,16 +14,16 @@ import { listDetectorArtifacts, type RegisteredDetector } from '@/lib/execution/
 
 type TabKey = 'models' | 'guideline' | 'worker';
 
-const TABS = [
-  { key: 'models' as const, label: 'Mô hình' },
-  { key: 'guideline' as const, label: 'Phiên bản guideline' },
+const TABS: { key: TabKey; label: MessageKey }[] = [
+  { key: 'models', label: 'configuration.models.tab.models' },
+  { key: 'guideline', label: 'configuration.models.tab.guideline' },
 ];
 
-// Dữ liệu minh họa lấy từ docs/design/screens/ModelsGuidelines.dc.html.
-const MODELS = [
-  { name: 'Detector', role: 'Phát hiện object độc lập', version: null, mapping: null, confidence: null, status: 'Chưa cấu hình', badge: 'lx-badge', kind: 'detector' },
-  { name: 'Classifier', role: 'Kiểm tra lại nhãn của object', version: 'v1.8', mapping: 'Taxonomy v3 · 12 lớp', confidence: '0.70', status: 'Đang dùng', badge: 'lx-badge lx-badge--success' },
-  { name: 'Mô hình thị giác – ngôn ngữ', role: 'Kiểm tra có chọn lọc', version: null, mapping: 'Mô tả bằng văn bản', confidence: null, status: 'Theo cấu hình QC', badge: 'lx-badge', kind: 'vlm' },
+// Dữ liệu minh họa lấy từ docs/design/screens/ModelsGuidelines.dc.html. Chỉ giữ KEY dịch ở mức module.
+const MODELS: { name: MessageKey | string; nameIsKey: boolean; role: MessageKey; version: string | null; mapping: MessageKey | null; confidence: string | null; status: MessageKey; badge: string; kind?: 'detector' | 'vlm' }[] = [
+  { name: 'Detector', nameIsKey: false, role: 'configuration.models.detector.role', version: null, mapping: null, confidence: null, status: 'configuration.models.status.unconfigured', badge: 'lx-badge', kind: 'detector' },
+  { name: 'Classifier', nameIsKey: false, role: 'configuration.models.classifier.role', version: 'v1.8', mapping: 'configuration.models.classifier.mapping', confidence: '0.70', status: 'configuration.models.status.inUse', badge: 'lx-badge lx-badge--success' },
+  { name: 'configuration.models.vlm.name', nameIsKey: true, role: 'configuration.models.vlm.role', version: null, mapping: 'configuration.models.vlm.mapping', confidence: null, status: 'configuration.models.status.byQcConfig', badge: 'lx-badge', kind: 'vlm' },
 ];
 
 /**
@@ -33,6 +34,7 @@ export function ModelsGuidelinesCard({ guidelineExtra }: {
   /** Thư viện Guideline và tra cứu rule ở tab Phiên bản guideline. */
   guidelineExtra?: React.ReactNode;
 } = {}) {
+  const { t, formatNumber } = useI18n();
   const { hasPermission, session } = useAuth();
   const canManageWorker = session?.roles.some(grant => grant.dataset_id === null &&
     (grant.role === 'super_admin' || grant.role === 'qc_admin')) ?? false;
@@ -77,34 +79,34 @@ export function ModelsGuidelinesCard({ guidelineExtra }: {
   const selectedDetector = detectorModel ?? detectorArtifacts[0];
   return (
     <>
-    <section className="lx-card" aria-label="Mô hình và phiên bản guideline">
-      <ConfigTabs tabs={canManageWorker ? [...TABS, { key: 'worker' as const, label: 'GPU Worker' }] : TABS} current={tab} onPick={next => { if (next === 'models' && next !== tab) setDetectorLoading(true); setTab(next); }} label="Mô hình và phiên bản guideline" />
+    <section className="lx-card" aria-label={t('configuration.models.aria')}>
+      <ConfigTabs tabs={[...TABS.map(item => ({ key: item.key, label: t(item.label) })), ...(canManageWorker ? [{ key: 'worker' as const, label: 'GPU Worker' }] : [])]} current={tab} onPick={next => { if (next === 'models' && next !== tab) setDetectorLoading(true); setTab(next); }} label={t('configuration.models.aria')} />
       {tab === 'worker' && canManageWorker && <GpuWorkerPanel />}
       {tab === 'models' && (
         <>
           <div className="lx-scroll">
             <table className="lx-table lx-table--min-760">
               <thead><tr>
-                <th>Mô hình</th><th>Vai trò</th><th>Phiên bản</th><th>Ánh xạ lớp</th><th className="r">Ngưỡng tin cậy</th><th>Trạng thái</th><th></th>
+                <th>{t('configuration.models.col.model')}</th><th>{t('configuration.models.col.role')}</th><th>{t('configuration.models.col.version')}</th><th>{t('configuration.models.col.mapping')}</th><th className="r">{t('configuration.models.col.confidence')}</th><th>{t('configuration.models.col.status')}</th><th></th>
               </tr></thead>
               <tbody>
                 {MODELS.map(model => (
                   <tr key={model.name}>
-                    <td className="lx-cell__main">{model.name}</td>
-                    <td className="lx-muted">{model.role}</td>
+                    <td className="lx-cell__main">{model.nameIsKey ? t(model.name as MessageKey) : model.name}</td>
+                    <td className="lx-muted">{t(model.role)}</td>
                     <td className="lx-mono">{model.kind === 'detector' ? selectedDetector?.version ?? '—' : model.kind === 'vlm' ? vlmSettings?.model ?? '—' : model.version}</td>
-                    <td className="lx-muted">{model.kind === 'detector' ? selectedDetector?.class_mapping_version ?? '—' : model.mapping}</td>
-                    <td className="r" title={model.kind === 'vlm' ? 'Ngưỡng điểm detector để gọi VLM' : undefined}>{model.kind === 'detector' ? 'Theo cấu hình Analysis' : model.kind === 'vlm' ? vlmSettings?.confidence_threshold?.toFixed(2) ?? '—' : model.confidence ?? '—'}</td>
-                    <td><span className={model.badge}>{model.kind === 'detector' ? detectorLoading ? 'Đang tải…' : detectorError ? 'Không tải được' : selectedDetector ? 'Đã đăng ký' : 'Chưa đăng ký' : model.kind === 'vlm' && vlmSettings ? vlmSettings.api_key_configured ? 'Đã cấu hình' : 'Chưa cấu hình' : model.status}</span></td>
-                    <td className="r"><EditIconButton label={model.kind === 'detector' ? 'Chỉnh Detector' : 'Chỉnh mô hình'} disabled={model.kind === 'detector' ? !canConfigureVlm || detectorLoading || !!detectorError : model.kind === 'vlm' ? !canConfigureVlm : !canWrite} onBlocked={() => { if (model.kind === 'vlm') setEditingVlm(true); if (model.kind === 'detector') setEditingDetector(true); }} /></td>
+                    <td className="lx-muted">{model.kind === 'detector' ? selectedDetector?.class_mapping_version ?? '—' : model.mapping ? t(model.mapping) : '—'}</td>
+                    <td className="r" title={model.kind === 'vlm' ? t('configuration.models.vlm.thresholdTitle') : undefined}>{model.kind === 'detector' ? t('configuration.models.detector.byAnalysis') : model.kind === 'vlm' ? (vlmSettings?.confidence_threshold != null ? formatNumber(vlmSettings.confidence_threshold, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '—') : model.confidence ?? '—'}</td>
+                    <td><span className={model.badge}>{model.kind === 'detector' ? detectorLoading ? t('configuration.loading') : detectorError ? t('configuration.models.status.loadFailed') : selectedDetector ? t('configuration.models.status.registered') : t('configuration.models.status.unregistered') : model.kind === 'vlm' && vlmSettings ? vlmSettings.api_key_configured ? t('configuration.models.status.configured') : t('configuration.models.status.unconfigured') : t(model.status)}</span></td>
+                    <td className="r"><EditIconButton label={model.kind === 'detector' ? t('configuration.models.editDetector') : t('configuration.models.editModel')} disabled={model.kind === 'detector' ? !canConfigureVlm || detectorLoading || !!detectorError : model.kind === 'vlm' ? !canConfigureVlm : !canWrite} onBlocked={() => { if (model.kind === 'vlm') setEditingVlm(true); if (model.kind === 'detector') setEditingDetector(true); }} /></td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-          {vlmError && <p role="alert" className="lx-gap__notice">Không tải được cấu hình VLM: {vlmError}</p>}
-          {detectorError && <p role="alert" className="lx-gap__notice">Không tải được cấu hình Detector: {detectorError}</p>}
-          <div className="lx-card__foot"><span>Mô hình chưa được xác minh không tự động biến candidate thành lỗi đã xác nhận.</span></div>
+          {vlmError && <p role="alert" className="lx-gap__notice">{t('configuration.models.vlmLoadFailed', { error: vlmError })}</p>}
+          {detectorError && <p role="alert" className="lx-gap__notice">{t('configuration.models.detectorLoadFailed', { error: detectorError })}</p>}
+          <div className="lx-card__foot"><span>{t('configuration.models.foot')}</span></div>
         </>
       )}
 

@@ -13,7 +13,7 @@ vi.mock('next/navigation', () => ({
 
 async function mountLogin() {
   render(<AuthProvider><LoginPage /></AuthProvider>);
-  await waitFor(() => expect((screen.getByRole('button', { name: /^Sign in$/ }) as HTMLButtonElement).disabled).toBe(false));
+  await waitFor(() => expect((screen.getByRole('button', { name: /^Đăng nhập$/ }) as HTMLButtonElement).disabled).toBe(false));
 }
 
 describe('Login page', () => {
@@ -21,11 +21,11 @@ describe('Login page', () => {
     installMockAuthApi();
     await mountLogin();
     expect(screen.getByRole('img', { name: 'LabelX' })).toBeDefined();
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('AnnotationQuality ControlPlatform');
-    expect(screen.getByRole('heading', { name: 'Sign in' })).toBeDefined();
-    expect(screen.getByLabelText('Email or username')).toBeDefined();
-    expect(screen.getByLabelText('Password')).toBeDefined();
-    expect(screen.getAllByRole('button')).toHaveLength(1);
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Nền tảngKiểm soát chất lượnggán nhãn');
+    expect(screen.getByRole('heading', { name: 'Đăng nhập' })).toBeDefined();
+    expect(screen.getByLabelText('Email hoặc tên đăng nhập')).toBeDefined();
+    expect(screen.getByLabelText('Mật khẩu')).toBeDefined();
+    expect(screen.getAllByRole('button', { name: /^Đăng nhập$/ })).toHaveLength(1);
     expect(screen.queryByRole('link')).toBeNull();
     expect(screen.queryByText(/New user|Create an account|Forgot password/i)).toBeNull();
   });
@@ -41,8 +41,8 @@ describe('Login page', () => {
   it('keeps accessible required fields and password-manager autocomplete', async () => {
     installMockAuthApi();
     await mountLogin();
-    const username = screen.getByLabelText('Email or username') as HTMLInputElement;
-    const password = screen.getByLabelText('Password') as HTMLInputElement;
+    const username = screen.getByLabelText('Email hoặc tên đăng nhập') as HTMLInputElement;
+    const password = screen.getByLabelText('Mật khẩu') as HTMLInputElement;
     expect(username.required && password.required).toBe(true);
     expect(username.autocomplete).toBe('username');
     expect(password.autocomplete).toBe('current-password');
@@ -52,9 +52,9 @@ describe('Login page', () => {
   it('shows the contract INVALID_CREDENTIALS message', async () => {
     installMockAuthApi();
     await mountLogin();
-    fireEvent.change(screen.getByLabelText('Email or username'), { target: { value: 'admin' } });
-    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'wrong_password' } });
-    fireEvent.click(screen.getByRole('button', { name: /^Sign in$/ }));
+    fireEvent.change(screen.getByLabelText('Email hoặc tên đăng nhập'), { target: { value: 'admin' } });
+    fireEvent.change(screen.getByLabelText('Mật khẩu'), { target: { value: 'wrong_password' } });
+    fireEvent.click(screen.getByRole('button', { name: /^Đăng nhập$/ }));
     expect(await screen.findByRole('alert')).toBeDefined();
     expect(screen.getByText('Tên đăng nhập hoặc mật khẩu không chính xác.')).toBeDefined();
     expect(push).not.toHaveBeenCalled();
@@ -71,9 +71,9 @@ describe('Login page', () => {
     api.fetchSpy.mockImplementation(async (request: Request) => new URL(request.url).pathname === '/api/auth/login/'
       ? Response.json({ code, message: 'Sensitive backend diagnostic', request_id: 'login-client-error' }, { status })
       : passthrough(request));
-    fireEvent.change(screen.getByLabelText('Email or username'), { target: { value: 'admin' } });
-    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'password123' } });
-    fireEvent.click(screen.getByRole('button', { name: /^Sign in$/ }));
+    fireEvent.change(screen.getByLabelText('Email hoặc tên đăng nhập'), { target: { value: 'admin' } });
+    fireEvent.change(screen.getByLabelText('Mật khẩu'), { target: { value: 'password123' } });
+    fireEvent.click(screen.getByRole('button', { name: /^Đăng nhập$/ }));
     expect((await screen.findByRole('alert')).textContent).toBe(message);
     expect(screen.queryByText('Sensitive backend diagnostic')).toBeNull();
     expect(push).not.toHaveBeenCalled();
@@ -92,9 +92,9 @@ describe('Login page', () => {
     const passthrough = api.fetchSpy.getMockImplementation()!;
     api.fetchSpy.mockImplementation(async (request: Request) => new URL(request.url).pathname === '/api/auth/login/'
       ? response() : passthrough(request));
-    fireEvent.change(screen.getByLabelText('Email or username'), { target: { value: 'admin' } });
-    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'password123' } });
-    fireEvent.click(screen.getByRole('button', { name: /^Sign in$/ }));
+    fireEvent.change(screen.getByLabelText('Email hoặc tên đăng nhập'), { target: { value: 'admin' } });
+    fireEvent.change(screen.getByLabelText('Mật khẩu'), { target: { value: 'password123' } });
+    fireEvent.click(screen.getByRole('button', { name: /^Đăng nhập$/ }));
     expect((await screen.findByRole('alert')).textContent)
       .toBe(`Máy chủ gặp lỗi. Vui lòng thử lại sau. Mã yêu cầu: ${requestId}`);
     expect(screen.queryByText(/Sensitive/)).toBeNull();
@@ -107,9 +107,9 @@ describe('Login page', () => {
     const passthrough = api.fetchSpy.getMockImplementation()!;
     api.fetchSpy.mockImplementation(async (request: Request) => new URL(request.url).pathname === '/api/auth/login/'
       ? new Response('{', { status: 400, headers: { 'Content-Type': 'application/json' } }) : passthrough(request));
-    fireEvent.change(screen.getByLabelText('Email or username'), { target: { value: 'admin' } });
-    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'password123' } });
-    fireEvent.click(screen.getByRole('button', { name: /^Sign in$/ }));
+    fireEvent.change(screen.getByLabelText('Email hoặc tên đăng nhập'), { target: { value: 'admin' } });
+    fireEvent.change(screen.getByLabelText('Mật khẩu'), { target: { value: 'password123' } });
+    fireEvent.click(screen.getByRole('button', { name: /^Đăng nhập$/ }));
     expect((await screen.findByRole('alert')).textContent)
       .toBe('Dữ liệu không hợp lệ. Vui lòng kiểm tra và thử lại.');
     expect(push).not.toHaveBeenCalled();
@@ -118,9 +118,9 @@ describe('Login page', () => {
   it('logs in through csrf then login and navigates to the shell', async () => {
     const api = installMockAuthApi();
     await mountLogin();
-    fireEvent.change(screen.getByLabelText('Email or username'), { target: { value: 'reviewer' } });
-    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'password123' } });
-    fireEvent.click(screen.getByRole('button', { name: /^Sign in$/ }));
+    fireEvent.change(screen.getByLabelText('Email hoặc tên đăng nhập'), { target: { value: 'reviewer' } });
+    fireEvent.change(screen.getByLabelText('Mật khẩu'), { target: { value: 'password123' } });
+    fireEvent.click(screen.getByRole('button', { name: /^Đăng nhập$/ }));
     await waitFor(() => expect(push).toHaveBeenCalledWith('/'));
     expect(push).toHaveBeenCalledOnce();
     const paths = api.fetchSpy.mock.calls.map(([request]) => new URL(request.url).pathname)
@@ -133,9 +133,9 @@ describe('Login page', () => {
     const api = installMockAuthApi();
     await mountLogin();
     api.fetchSpy.mockRejectedValue(new TypeError('Network unavailable'));
-    fireEvent.change(screen.getByLabelText('Email or username'), { target: { value: 'admin' } });
-    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'password123' } });
-    fireEvent.click(screen.getByRole('button', { name: /^Sign in$/ }));
+    fireEvent.change(screen.getByLabelText('Email hoặc tên đăng nhập'), { target: { value: 'admin' } });
+    fireEvent.change(screen.getByLabelText('Mật khẩu'), { target: { value: 'password123' } });
+    fireEvent.click(screen.getByRole('button', { name: /^Đăng nhập$/ }));
     expect(await screen.findByText('Không kết nối được máy chủ. Vui lòng thử lại.')).toBeDefined();
     expect(push).not.toHaveBeenCalled();
   });

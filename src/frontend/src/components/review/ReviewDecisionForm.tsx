@@ -4,23 +4,30 @@ import React, { useState, useRef, useEffect } from 'react';
 import { apiClient } from '@/lib/api/client';
 import { readErrorDetail, ApiRequestError } from '@/lib/api/errors';
 import type { components } from '@/lib/api/contract';
+import { translate, useI18n, type MessageKey, type TFunction } from '@/lib/i18n';
 
 type Issue = components['schemas']['Issue'];
 type Lease = components['schemas']['Lease'];
 type IssueFamily = components['schemas']['IssueFamily'];
 type Severity = components['schemas']['Severity'];
 
-export const ISSUE_STATE_LABELS: Record<string, string> = {
-  pending_review: 'Chờ review',
-  in_review: 'Đang review',
-  confirmed: 'Đã xác nhận',
-  rejected: 'Đã bác bỏ',
-  escalated: 'Đã chuyển cấp trên',
-  fix_pending: 'Chờ sửa',
-  recheck_pending: 'Chờ kiểm tra lại',
-  resolved: 'Đã xử lý',
-  reopened: 'Mở lại',
+export const ISSUE_STATE_LABEL_KEYS: Record<string, MessageKey> = {
+  pending_review: 'review.workspace.state.pending_review',
+  in_review: 'review.workspace.state.in_review',
+  confirmed: 'review.workspace.state.confirmed',
+  rejected: 'review.workspace.state.rejected',
+  escalated: 'review.workspace.state.escalated',
+  fix_pending: 'review.workspace.state.fix_pending',
+  recheck_pending: 'review.workspace.state.recheck_pending',
+  resolved: 'review.workspace.state.resolved',
+  reopened: 'review.workspace.state.reopened',
 };
+
+/** Localized label of an issue state; unknown states are shown as sent by the server. */
+export function issueStateLabel(t: TFunction, state: string): string {
+  const key = ISSUE_STATE_LABEL_KEYS[state];
+  return key ? t(key) : state;
+}
 
 export type DirectDecisionAction = 'confirm' | 'reject' | 'uncertain' | 'escalate';
 
@@ -60,7 +67,7 @@ export function generateCanonicalUUID(): string {
       return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
     }
   }
-  throw new Error('Môi trường không hỗ trợ crypto UUID chuẩn (RFC 4122).');
+  throw new Error(translate('review.workspace.form.uuidUnsupported'));
 }
 
 export function ReviewDecisionForm({
@@ -80,6 +87,7 @@ export function ReviewDecisionForm({
   hasPrev = false,
   hasNext = false,
 }: ReviewDecisionFormProps) {
+  const { t, formatTime } = useI18n();
   const currentUserId = currentUserIdProp ?? lease?.holder_user_id ?? null;
   const [action, setAction] = useState<DirectDecisionAction>('confirm');
   const [family, setFamily] = useState<IssueFamily>(issue.family || 'E2');
@@ -199,35 +207,35 @@ export function ReviewDecisionForm({
   // Client validation matching backend contract & T-035 inspected rules
   const validateForm = (): string | null => {
     if (savedReceipt) {
-      return 'Quyết định đã được lưu thành công trên máy chủ. Vui lòng làm mới dữ liệu issue trước khi gửi quyết định mới.';
+      return t('review.workspace.form.alreadySaved');
     }
     if (isLeaseExpired || !lease) {
-      return 'Chế độ xem hoặc lease đã hết hạn. Không có quyền ghi quyết định.';
+      return t('review.workspace.form.noWritePermission');
     }
 
     if (!hasVerifiedRevision) {
       return (
         revisionUnavailableReason ||
-        'Chưa có revision của Snapshot đã xác thực nên chưa thể gửi quyết định.'
+        t('review.workspace.form.noRevisionSubmit')
       );
     }
 
     if (issue.state !== 'in_review') {
-      return `Issue đang ở trạng thái "${ISSUE_STATE_LABELS[issue.state] ?? issue.state}". Chỉ issue ở trạng thái "Đang review" mới lưu được quyết định trực tiếp.`;
+      return t('review.workspace.form.stateBlocked', { state: issueStateLabel(t, issue.state) });
     }
 
     if (['reject', 'uncertain', 'escalate'].includes(action)) {
       if (!reason.trim()) {
-        return `Hành động "${action}" yêu cầu phải nhập lý do cụ thể.`;
+        return t('review.workspace.form.reasonRequired', { action });
       }
     }
 
     if (action === 'confirm') {
       if (family !== issue.family) {
-        return `Loại lỗi xác nhận (${family}) phải khớp với nhóm lỗi của issue (${issue.family}).`;
+        return t('review.workspace.form.familyMismatch', { family, issueFamily: issue.family });
       }
       if (!severity) {
-        return 'Vui lòng chọn mức độ nghiêm trọng (Severity).';
+        return t('review.workspace.form.severityRequired');
       }
     }
 
@@ -276,7 +284,7 @@ export function ReviewDecisionForm({
         idempotencyKey = generateCanonicalUUID();
       } catch (err: unknown) {
         advanceOnSuccessRef.current = false;
-        setFormError(err instanceof Error ? err.message : 'Không thể sinh canonical UUID cho Idempotency-Key.');
+        setFormError(err instanceof Error ? err.message : t('review.workspace.form.uuidFailed'));
         setSubmitMode(null);
         return;
       }
@@ -313,15 +321,15 @@ export function ReviewDecisionForm({
         if (detail?.code === 'LEASE_CONFLICT') {
           const apiErr = new ApiRequestError(409, error, response.headers);
           onLeaseConflict?.(apiErr);
-          setFormError('Xung đột lease (409 Conflict - LEASE_CONFLICT): Quyền giữ frame đã hết hạn hoặc thuộc người khác.');
+          setFormError(t('review.workspace.form.leaseConflict'));
         } else if (detail?.code === 'INVALID_TRANSITION') {
-          setFormError(`(409 INVALID_TRANSITION) ${detail?.message || 'Chuyển đổi trạng thái không hợp lệ, kiểm tra revision snapshot.'}`);
+          setFormError(t('review.workspace.form.invalidTransition', { message: detail?.message || t('review.workspace.form.invalidTransitionDefault') }));
         } else if (detail?.code === 'IDEMPOTENCY_KEY_REUSED') {
-          setFormError(`(409 IDEMPOTENCY_KEY_REUSED) ${detail?.message || 'Khóa Idempotency-Key đã được tái sử dụng với nội dung khác.'}`);
+          setFormError(t('review.workspace.form.idempotencyReused', { message: detail?.message || t('review.workspace.form.idempotencyReusedDefault') }));
         } else if (detail?.code === 'ISSUE_EXISTS') {
-          setFormError(`(409 ISSUE_EXISTS) ${detail?.message || 'Issue đã tồn tại trên khung hình.'}`);
+          setFormError(t('review.workspace.form.issueExists', { message: detail?.message || t('review.workspace.form.issueExistsDefault') }));
         } else {
-          setFormError(detail?.message || 'Xung đột dữ liệu khi lưu quyết định (409 Conflict).');
+          setFormError(detail?.message || t('review.workspace.form.conflict'));
         }
         return;
       }
@@ -329,7 +337,7 @@ export function ReviewDecisionForm({
       if (response.status === 400) {
         advanceOnSuccessRef.current = false;
         const detail = readErrorDetail(error);
-        setFormError(detail?.message || 'Dữ liệu không hợp lệ theo kiểm tra máy chủ (400 VALIDATION_ERROR).');
+        setFormError(detail?.message || t('review.workspace.form.validation400'));
         return;
       }
 
@@ -337,13 +345,13 @@ export function ReviewDecisionForm({
         advanceOnSuccessRef.current = false;
         const detail = readErrorDetail(error);
         if (detail?.code === 'SELF_REVIEW_FORBIDDEN') {
-          setFormError('Bạn không được review annotation do chính mình thực hiện (Anti-self-review FR-REV-03).');
+          setFormError(t('review.workspace.form.selfReview'));
         } else if (detail?.code === 'IDENTITY_MAPPING_MISSING') {
-          setFormError('Tài khoản của bạn chưa được liên kết định danh CVAT (IDENTITY_MAPPING_MISSING).');
+          setFormError(t('review.workspace.form.identityMissing'));
         } else if (detail?.code === 'OUT_OF_SCOPE') {
-          setFormError('Dataset nằm ngoài phạm vi phân quyền của bạn (OUT_OF_SCOPE).');
+          setFormError(t('review.workspace.form.outOfScope'));
         } else {
-          setFormError(detail?.message || 'Không có quyền lưu quyết định (403 Forbidden).');
+          setFormError(detail?.message || t('review.workspace.form.forbidden'));
         }
         return;
       }
@@ -351,13 +359,13 @@ export function ReviewDecisionForm({
       if (response.status === 422 || error) {
         advanceOnSuccessRef.current = false;
         const detail = readErrorDetail(error);
-        setFormError(detail?.message || 'Dữ liệu quyết định không hợp lệ theo quy tắc nghiệp vụ (422 BUSINESS_RULE_UNMET).');
+        setFormError(detail?.message || t('review.workspace.form.businessRule'));
         return;
       }
 
       if (data) {
         setSavedReceipt(data);
-        setSuccessMessage('Quyết định đã được lưu thành công trên máy chủ.');
+        setSuccessMessage(t('review.workspace.form.saved'));
         // Reset idempotency key for next distinct operation
         idempotencyKeyRef.current = null;
         lastPayloadSignatureRef.current = null;
@@ -388,7 +396,7 @@ export function ReviewDecisionForm({
             // Do NOT fabricate ReviewDecision (actor_role, new Date(), reference_match_status).
             // Deliver actual raw decision callback to collector even when GET fails.
             notifyDecisionSaved(issue, data);
-            setFormError('Quyết định đã lưu thành công trên máy chủ, nhưng không thể làm mới dữ liệu issue từ máy chủ.');
+            setFormError(t('review.workspace.form.savedRefreshFailed'));
           }
         } catch {
           advanceOnSuccessRef.current = false;
@@ -397,14 +405,14 @@ export function ReviewDecisionForm({
             // Do NOT fabricate ReviewDecision (actor_role, new Date(), reference_match_status).
             // Deliver actual raw decision callback to collector even when GET fails.
             notifyDecisionSaved(issue, data);
-            setFormError('Quyết định đã lưu thành công trên máy chủ, nhưng gặp lỗi mạng khi làm mới dữ liệu issue.');
+            setFormError(t('review.workspace.form.savedRefreshNetwork'));
           }
         }
       }
     } catch {
       advanceOnSuccessRef.current = false;
       if (isCurrentContext()) {
-        setFormError('Lỗi kết nối mạng khi gửi quyết định.');
+        setFormError(t('review.workspace.form.submitNetwork'));
       }
     } finally {
       if (isCurrentContext()) {
@@ -440,15 +448,15 @@ export function ReviewDecisionForm({
       if (refreshedIssue && refreshedIssue.id === opIssueId) {
         const receipt = savedReceipt;
         setSavedReceipt(null);
-        setSuccessMessage('Đã đồng bộ dữ liệu issue thành công từ máy chủ.');
+        setSuccessMessage(t('review.workspace.form.synced'));
         notifyDecisionSaved(refreshedIssue, receipt);
       } else {
         const detail = readErrorDetail(getErr);
-        setFormError(detail?.message || 'Không thể làm mới dữ liệu issue từ máy chủ.');
+        setFormError(detail?.message || t('review.workspace.form.refreshFailed'));
       }
     } catch (err: unknown) {
       if (isCurrentContext()) {
-        setFormError(`Lỗi kết nối khi làm mới dữ liệu issue: ${err instanceof Error ? err.message : 'Lỗi mạng'}`);
+        setFormError(t('review.workspace.form.refreshNetwork', { detail: err instanceof Error ? err.message : t('review.workspace.net.generic') }));
       }
     } finally {
       if (isCurrentContext()) {
@@ -460,20 +468,20 @@ export function ReviewDecisionForm({
   return (
     <div className="lx-ws__decide">
       <div className="lx-row lx-row--between lx-items-center">
-        <span className="lx-label">Quyết định review</span>
+        <span className="lx-label">{t('review.workspace.form.title')}</span>
         {issue.review_decisions.length > 0 && (
           <span className="lx-badge lx-badge--info">
-            Đã có {issue.review_decisions.length} quyết định
+            {t('review.workspace.form.decisionCount', { count: issue.review_decisions.length })}
           </span>
         )}
       </div>
 
-      <p className="lx-subtle lx-text-12">Quyết định được ghi nhận trong LabelX; lưu quyết định không tự sửa annotation trên CVAT.</p>
+      <p className="lx-subtle lx-text-12">{t('review.workspace.form.note')}</p>
 
       {revisionLoading && (
         <div className="lx-callout lx-callout--info lx-callout--compact lx-text-12" role="status">
           <span className="lx-callout__text">
-            Đang xác thực snapshot revision từ máy chủ...
+            {t('review.workspace.form.verifyingRevision')}
           </span>
         </div>
       )}
@@ -482,7 +490,7 @@ export function ReviewDecisionForm({
         <div className="lx-callout lx-callout--warning lx-callout--compact lx-text-12" role="alert">
           <span className="lx-callout__text">
             {revisionUnavailableReason ||
-              'Chưa có revision của Snapshot đã xác thực. Chức năng lưu quyết định tạm khoá.'}
+              t('review.workspace.form.noRevisionLocked')}
           </span>
         </div>
       )}
@@ -490,7 +498,7 @@ export function ReviewDecisionForm({
       {issue.state !== 'in_review' && (
         <div className="lx-callout lx-callout--info lx-callout--compact lx-text-12" role="status">
           <span className="lx-callout__text">
-            Issue đang ở trạng thái {ISSUE_STATE_LABELS[issue.state] ?? issue.state}. Chỉ issue ở trạng thái Đang review mới lưu được quyết định trực tiếp. Lịch sử quyết định trước đó vẫn được bảo toàn đầy đủ.
+            {t('review.workspace.form.stateNotice', { state: issueStateLabel(t, issue.state) })}
           </span>
         </div>
       )}
@@ -520,7 +528,7 @@ export function ReviewDecisionForm({
         >
           <div className="lx-row lx-row--between lx-items-center">
             <span className="lx-label lx-text-11 lx-text-info">
-              Biên nhận máy chủ (POST Receipt #{savedReceipt.id})
+              {t('review.workspace.form.receiptTitle', { id: savedReceipt.id })}
             </span>
             <span className="lx-subtle lx-text-11">
               {savedReceipt.created_at}
@@ -528,13 +536,13 @@ export function ReviewDecisionForm({
           </div>
           <div className="lx-stack lx-gap-1 lx-mt-1">
             <div>
-              <b>Hành động đã lưu:</b> {savedReceipt.action}
+              <b>{t('review.workspace.form.receiptAction')}</b> {savedReceipt.action}
             </div>
             <div>
-              <b>Revision snapshot:</b> <code>{savedReceipt.revision}</code>
+              <b>{t('review.workspace.form.receiptRevision')}</b> <code>{savedReceipt.revision}</code>
             </div>
             <div className="lx-subtle lx-text-11">
-              Thời điểm máy chủ ghi nhận: {savedReceipt.created_at}
+              {t('review.workspace.form.receiptTime', { time: savedReceipt.created_at })}
             </div>
           </div>
           <div className="lx-mt-2">
@@ -544,7 +552,7 @@ export function ReviewDecisionForm({
               disabled={isRefreshingIssue}
               onClick={handleRetryRefresh}
             >
-              {isRefreshingIssue ? 'Đang làm mới...' : 'Thử làm mới lại dữ liệu issue'}
+              {isRefreshingIssue ? t('review.workspace.form.refreshing') : t('review.workspace.form.retryRefresh')}
             </button>
           </div>
         </div>
@@ -552,7 +560,7 @@ export function ReviewDecisionForm({
 
       <form onChangeCapture={() => setDirty(true)} onSubmit={handleSubmit} className="lx-stack lx-gap-3">
         {/* Choices radio group: 4 direct actions + 1 disabled rework placeholder */}
-        <div className="lx-choices" role="radiogroup" aria-label="Loại quyết định">
+        <div className="lx-choices" role="radiogroup" aria-label={t('review.workspace.form.typeAria')}>
           <label className="lx-choice">
             <input
               type="radio"
@@ -562,7 +570,7 @@ export function ReviewDecisionForm({
               onChange={() => setAction('confirm')}
               disabled={isDecisionBlocked}
             />
-            <span>Xác nhận có lỗi</span>
+            <span>{t('review.workspace.form.actionConfirm')}</span>
           </label>
           <label className="lx-choice">
             <input
@@ -573,7 +581,7 @@ export function ReviewDecisionForm({
               onChange={() => setAction('reject')}
               disabled={isDecisionBlocked}
             />
-            <span>Bác bỏ cảnh báo</span>
+            <span>{t('review.workspace.form.actionReject')}</span>
           </label>
           <label className="lx-choice">
             <input
@@ -584,11 +592,11 @@ export function ReviewDecisionForm({
               onChange={() => setAction('uncertain')}
               disabled={isDecisionBlocked}
             />
-            <span>Cần kiểm tra thêm</span>
+            <span>{t('review.workspace.form.actionUncertain')}</span>
           </label>
           <label
             className="lx-choice lx-choice--disabled"
-            title="Yêu cầu sửa được tạo ở luồng Rework sau khi xác nhận lỗi, không gửi cùng quyết định này."
+            title={t('review.workspace.form.actionRequestFixTitle')}
           >
             <input
               type="radio"
@@ -598,7 +606,7 @@ export function ReviewDecisionForm({
               disabled={true}
               aria-disabled="true"
             />
-            <span>Yêu cầu sửa</span>
+            <span>{t('review.workspace.form.actionRequestFix')}</span>
           </label>
           <label className="lx-choice">
             <input
@@ -609,7 +617,7 @@ export function ReviewDecisionForm({
               onChange={() => setAction('escalate')}
               disabled={isDecisionBlocked}
             />
-            <span>Chuyển cấp trên</span>
+            <span>{t('review.workspace.form.actionEscalate')}</span>
           </label>
         </div>
 
@@ -618,7 +626,7 @@ export function ReviewDecisionForm({
           <div className="lx-grid lx-grid--2">
             <div className="lx-field">
               <label className="lx-label" htmlFor="decision-family">
-                Loại lỗi đã xác nhận (phải khớp nhóm issue: {issue.family})
+                {t('review.workspace.form.familyLabel', { family: issue.family })}
               </label>
               <select
                 id="decision-family"
@@ -627,16 +635,16 @@ export function ReviewDecisionForm({
                 onChange={(e) => setFamily(e.target.value as IssueFamily)}
                 disabled={isDecisionBlocked}
               >
-                <option value={issue.family}>{issue.family} (khớp với issue)</option>
-                <option value="E1">E1 · Thiếu box</option>
-                <option value="E2">E2 · Sai lớp</option>
-                <option value="E3">E3 · Trùng box</option>
-                <option value="structural">structural · Cấu trúc</option>
+                <option value={issue.family}>{t('review.workspace.form.familyMatches', { family: issue.family })}</option>
+                <option value="E1">{t('review.workspace.form.familyE1')}</option>
+                <option value="E2">{t('review.workspace.form.familyE2')}</option>
+                <option value="E3">{t('review.workspace.form.familyE3')}</option>
+                <option value="structural">{t('review.workspace.form.familyStructural')}</option>
               </select>
             </div>
             <div className="lx-field">
               <label className="lx-label" htmlFor="decision-severity">
-                Mức độ nghiêm trọng
+                {t('review.workspace.form.severityLabel')}
               </label>
               <select
                 id="decision-severity"
@@ -645,9 +653,9 @@ export function ReviewDecisionForm({
                 onChange={(e) => setSeverity(e.target.value as Severity)}
                 disabled={isDecisionBlocked}
               >
-                <option value="critical">Nghiêm trọng</option>
-                <option value="medium">Trung bình</option>
-                <option value="minor">Nhẹ</option>
+                <option value="critical">{t('review.workspace.form.severityCritical')}</option>
+                <option value="medium">{t('review.workspace.form.severityMedium')}</option>
+                <option value="minor">{t('review.workspace.form.severityMinor')}</option>
               </select>
             </div>
           </div>
@@ -657,7 +665,7 @@ export function ReviewDecisionForm({
         {action === 'confirm' && (
           <div className="lx-field">
             <label className="lx-label" htmlFor="decision-rule">
-              Mã quy tắc liên quan (Rule ID)
+              {t('review.workspace.form.ruleLabel')}
             </label>
             <input
               id="decision-rule"
@@ -665,7 +673,7 @@ export function ReviewDecisionForm({
               className="lx-input"
               value={ruleId}
               onChange={(e) => setRuleId(e.target.value)}
-              placeholder="Ví dụ: VEH-03"
+              placeholder={t('review.workspace.form.rulePlaceholder')}
               disabled={isDecisionBlocked}
             />
           </div>
@@ -674,7 +682,7 @@ export function ReviewDecisionForm({
         {/* Reason field */}
         <div className="lx-field">
           <label className="lx-label" htmlFor="decision-reason">
-            Lý do {['reject', 'uncertain', 'escalate'].includes(action) && <span className="lx-text-danger">*</span>}
+            {t('review.workspace.form.reasonLabel')} {['reject', 'uncertain', 'escalate'].includes(action) && <span className="lx-text-danger">*</span>}
           </label>
           <textarea
             id="decision-reason"
@@ -683,8 +691,8 @@ export function ReviewDecisionForm({
             onChange={(e) => setReason(e.target.value)}
             placeholder={
               action === 'confirm'
-                ? 'Ghi chú giải thích nếu cần (không bắt buộc)'
-                : 'Nhập lý do chi tiết cho quyết định này...'
+                ? t('review.workspace.form.reasonPlaceholderOptional')
+                : t('review.workspace.form.reasonPlaceholder')
             }
             disabled={isDecisionBlocked}
           />
@@ -694,7 +702,7 @@ export function ReviewDecisionForm({
         {isSuperAdmin && (
           <div className="lx-field lx-field--divider">
             <label className="lx-label" htmlFor="override-reason">
-              Ghi chú quản trị (không bắt buộc)
+              {t('review.workspace.form.overrideLabel')}
             </label>
             <input
               id="override-reason"
@@ -702,7 +710,7 @@ export function ReviewDecisionForm({
               className="lx-input"
               value={overrideReason}
               onChange={(e) => setOverrideReason(e.target.value)}
-              placeholder="Ghi chú cho nhật ký thao tác..."
+              placeholder={t('review.workspace.form.overridePlaceholder')}
               disabled={isDecisionBlocked}
             />
           </div>
@@ -716,7 +724,7 @@ export function ReviewDecisionForm({
             onClick={onPrevIssue}
             disabled={!hasPrev || isSubmitting}
           >
-            ‹ Issue trước
+            {t('review.workspace.form.prevIssue')}
           </button>
           <div className="lx-row lx-gap-2">
             {hasNext && (
@@ -728,7 +736,7 @@ export function ReviewDecisionForm({
                   advanceOnSuccessRef.current = false;
                 }}
               >
-                {submitMode === 'save' ? 'Đang lưu...' : 'Lưu quyết định'}
+                {submitMode === 'save' ? t('review.workspace.form.saving') : t('review.workspace.form.save')}
               </button>
             )}
             <button
@@ -740,12 +748,12 @@ export function ReviewDecisionForm({
               }}
             >
               {submitMode === 'save_advance'
-                ? 'Đang lưu & chuyển...'
+                ? t('review.workspace.form.savingAdvance')
                 : submitMode === 'save'
-                  ? 'Đang lưu...'
+                  ? t('review.workspace.form.saving')
                   : hasNext
-                    ? 'Lưu và chuyển issue tiếp ›'
-                    : 'Lưu quyết định'}
+                    ? t('review.workspace.form.saveAdvance')
+                    : t('review.workspace.form.save')}
             </button>
           </div>
         </div>
@@ -755,7 +763,7 @@ export function ReviewDecisionForm({
       {issue.review_decisions.length > 0 && (
         <div className="lx-stack lx-gap-2 lx-mt-3 lx-stack--divider">
           <span className="lx-label lx-text-11">
-            Lịch sử quyết định đã lưu trên server:
+            {t('review.workspace.form.history')}
           </span>
           <div className="lx-stack lx-gap-1">
             {issue.review_decisions.map((dec, idx) => (
@@ -766,7 +774,7 @@ export function ReviewDecisionForm({
                 <div className="lx-row lx-row--between">
                   <b>{dec.decision}</b>
                   <span className="lx-subtle lx-text-11">
-                    {new Date(dec.recorded_at).toLocaleTimeString('vi-VN')}
+                    {formatTime(dec.recorded_at, true)}
                   </span>
                 </div>
                 {dec.reason && <p className="lx-muted lx-mt-1">{dec.reason}</p>}

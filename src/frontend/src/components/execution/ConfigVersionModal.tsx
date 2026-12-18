@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { errorMessage } from '@/lib/api/errors';
 import { createConfig, publishConfig, listDetectorArtifacts, getConfigRules, type RegisteredDetector, type ConfigVersion, type ConfigVersionCreate } from '@/lib/execution/api';
 import { ENGINES_META } from '@/components/execution/EngineThresholdsTable';
+import { useI18n } from '@/lib/i18n';
 
 const ENGINES = ['schema', 'geometry', 'duplicate', 'detector', 'metric', 'vlm'] as const;
 
@@ -15,6 +16,7 @@ interface Props {
 
 /** Analysis owns engine settings and immutable QC configuration publishing. */
 export function ConfigVersionModal({ onClose, onPublished, initialConfig }: Props) {
+  const { t } = useI18n();
   const dialog = useRef<HTMLDialogElement>(null);
   const opener = useRef<HTMLElement | null>(null);
   const nameField = useRef<HTMLInputElement>(null);
@@ -82,15 +84,15 @@ export function ConfigVersionModal({ onClose, onPublished, initialConfig }: Prop
     if (enabledEngines.length === 0) return;
     let thresholds: Record<string, unknown>;
     const artifact = artifacts.find(value => String(value.id) === artifactId);
-    if (needsModel && !artifact) { setError('Chọn model Detector đã đăng ký trước khi tạo cấu hình.'); return; }
+    if (needsModel && !artifact) { setError(t('analysis.modal.errPickModel')); return; }
     const score = Number(confidence);
     if (needsModel && (!confidence.trim() || !Number.isFinite(score) || score < 0 || score > 1)) {
-      setError('Ngưỡng tin cậy Detector phải từ 0 đến 1.'); return;
+      setError(t('analysis.modal.errConfidence')); return;
     }
     try {
       thresholds = JSON.parse(thresholdsText);
       if (!thresholds || typeof thresholds !== 'object' || Array.isArray(thresholds)) throw new Error();
-    } catch { setError('Ngưỡng phải là đối tượng JSON hợp lệ.'); return; }
+    } catch { setError(t('analysis.modal.errJson')); return; }
     const models = { ...initialConfig?.models, ...(artifact ? { name: artifact.name, version: artifact.version } : {}) };
     const body: ConfigVersionCreate = { name: name.trim(), ...(basePolicy ? { rules: basePolicy.rules, sampling_policy: basePolicy.sampling_policy, release_thresholds: basePolicy.release_thresholds } : {}), engines: Object.fromEntries(ENGINES.map((engine) => [engine,
       { ...baseEngines[engine], enabled: enabledEngines.includes(engine), ...(['detector', 'metric'].includes(engine) && enabledEngines.includes(engine) ? { params: { ...baseEngines[engine]?.params, score_threshold: score } } : {}) }])), thresholds, models };
@@ -127,44 +129,44 @@ export function ConfigVersionModal({ onClose, onPublished, initialConfig }: Prop
       <div className="lx-gap">
         <header className="lx-gap__head">
           <div>
-            <h2 id="config-version-title">Tạo phiên bản cấu hình</h2>
-            <p id="config-version-description">Chọn engine, model và ngưỡng cho phiên bản mới. Run cũ giữ nguyên phiên bản đã dùng.</p>
+            <h2 id="config-version-title">{t('analysis.modal.title')}</h2>
+            <p id="config-version-description">{t('analysis.modal.description')}</p>
           </div>
-          <button type="button" className="lx-gap__close" aria-label="Đóng hộp thoại" disabled={busy} onClick={() => dialog.current?.close()}>×</button>
+          <button type="button" className="lx-gap__close" aria-label={t('analysis.modal.close')} disabled={busy} onClick={() => dialog.current?.close()}>×</button>
         </header>
         <form className="lx-gap__body" noValidate onSubmit={submit}>
           <fieldset className="lx-gap__fields lx-fieldset" disabled={busy || draftId !== null}>
             <div className="lx-field">
-              <label className="lx-label" htmlFor="config-name">Tên cấu hình *</label>
+              <label className="lx-label" htmlFor="config-name">{t('analysis.modal.name')}</label>
               <input ref={nameField} className="lx-input" id="config-name" value={name} maxLength={128} onChange={(e) => { setName(e.target.value); reset(); }} aria-invalid={tried && !name.trim()} aria-describedby={tried && !name.trim() ? 'config-name-error' : undefined} />
-              {tried && !name.trim() && <span id="config-name-error" className="lx-gap__error">Nhập tên cấu hình.</span>}
+              {tried && !name.trim() && <span id="config-name-error" className="lx-gap__error">{t('analysis.modal.nameRequired')}</span>}
             </div>
             <fieldset className="lx-field lx-fieldset">
-              <legend className="lx-label">Engine cần chạy *</legend>
+              <legend className="lx-label">{t('analysis.modal.engines')}</legend>
               <div className="lx-card lx-card--inner"><table className="lx-table"><tbody>{ENGINES_META.map((meta) => <tr key={meta.key}>
-                <td className="lx-th--check"><label className="lx-switch"><input type="checkbox" aria-label={meta.name} disabled={busy || draftId !== null} checked={enabledEngines.includes(meta.key)} onChange={(e) => toggleEngine(meta.key, e.target.checked)} /><span /></label></td>
-                <td><div className="lx-cell__main">{meta.name}</div><div className="lx-cell__sub">{meta.sub}</div></td>
+                <td className="lx-th--check"><label className="lx-switch"><input type="checkbox" aria-label={t(meta.nameKey)} disabled={busy || draftId !== null} checked={enabledEngines.includes(meta.key)} onChange={(e) => toggleEngine(meta.key, e.target.checked)} /><span /></label></td>
+                <td><div className="lx-cell__main">{t(meta.nameKey)}</div><div className="lx-cell__sub">{t(meta.subKey)}</div></td>
               </tr>)}</tbody></table></div>
-              {enabledEngines.length === 0 && <span role="alert" className="lx-gap__error">Cần bật ít nhất một engine.</span>}
+              {enabledEngines.length === 0 && <span role="alert" className="lx-gap__error">{t('analysis.modal.enginesRequired')}</span>}
             </fieldset>
-            <div className="lx-field"><label className="lx-label" htmlFor="config-thresholds">Ngưỡng kiểm tra (JSON)</label><textarea className="lx-textarea" id="config-thresholds" rows={3} value={thresholdsText} onChange={(e) => { setThresholdsText(e.target.value); reset(); }} /></div>
-            {needsModel && <><div className="lx-field"><label className="lx-label" htmlFor="detector-artifact">Model Detector</label>
+            <div className="lx-field"><label className="lx-label" htmlFor="config-thresholds">{t('analysis.modal.thresholds')}</label><textarea className="lx-textarea" id="config-thresholds" rows={3} value={thresholdsText} onChange={(e) => { setThresholdsText(e.target.value); reset(); }} /></div>
+            {needsModel && <><div className="lx-field"><label className="lx-label" htmlFor="detector-artifact">{t('analysis.modal.model')}</label>
               <select id="detector-artifact" className="lx-select" required value={artifactId} disabled={busy || loadingModels || draftId !== null} onChange={e => { setArtifactId(e.target.value); reset(); }}>
-                <option value="">{loadingModels ? 'Đang tải model…' : 'Chọn model đã đăng ký'}</option>
+                <option value="">{loadingModels ? t('analysis.modal.modelsLoading') : t('analysis.modal.chooseModel')}</option>
                 {artifacts.map(artifact => <option key={artifact.id} value={artifact.id}>{artifact.name} · {artifact.version}</option>)}
               </select>
-              {!loadingModels && artifacts.length === 0 && <p role="alert">Chưa có model Detector đã đăng ký. Đăng ký model tại Models & Guidelines trước.</p>}
-              {artifacts.filter(artifact => String(artifact.id) === artifactId).map(artifact => <p key={artifact.id} className="lx-hint">Ánh xạ: {artifact.class_mapping_version} · Checksum: <span className="lx-mono">{artifact.checksum}</span></p>)}
+              {!loadingModels && artifacts.length === 0 && <p role="alert">{t('analysis.modal.noModels')}</p>}
+              {artifacts.filter(artifact => String(artifact.id) === artifactId).map(artifact => <p key={artifact.id} className="lx-hint">{t('analysis.modal.mapping')} {artifact.class_mapping_version} · Checksum: <span className="lx-mono">{artifact.checksum}</span></p>)}
             </div>
-            <div className="lx-field"><label className="lx-label" htmlFor="detector-confidence">Ngưỡng tin cậy Detector</label>
+            <div className="lx-field"><label className="lx-label" htmlFor="detector-confidence">{t('analysis.modal.confidence')}</label>
               <input id="detector-confidence" className="lx-input" type="number" min="0" max="1" step="0.01" required disabled={busy || draftId !== null} value={confidence} onChange={e => { setConfidence(e.target.value); reset(); }} />
             </div></>}
           </fieldset>
-          {error && <div className="lx-gap__notice" role="alert"><strong>Không tạo được phiên bản cấu hình.</strong> {error}</div>}
-          {draftId && <div className="lx-gap__notice">Phiên bản v{draftId} đã được tạo nhưng chưa xác nhận phát hành. <button type="button" className="lx-btn lx-btn--sm" disabled={busy} onClick={retryPublish}>Thử phát hành lại</button></div>}
+          {error && <div className="lx-gap__notice" role="alert"><strong>{t('analysis.modal.createFailed')}</strong> {error}</div>}
+          {draftId && <div className="lx-gap__notice">{t('analysis.modal.draftCreated', { id: draftId })} <button type="button" className="lx-btn lx-btn--sm" disabled={busy} onClick={retryPublish}>{t('analysis.modal.retryPublish')}</button></div>}
           <div className="lx-gap__actions">
-            <button type="button" className="lx-btn" disabled={busy} onClick={() => dialog.current?.close()}>Hủy</button>
-            <button type="submit" className="lx-btn lx-btn--primary" disabled={busy || !baseReady || (needsModel && (loadingModels || !artifactId)) || enabledEngines.length === 0 || draftId !== null}>{busy ? 'Đang lưu…' : 'Tạo và phát hành'}</button>
+            <button type="button" className="lx-btn" disabled={busy} onClick={() => dialog.current?.close()}>{t('analysis.modal.cancel')}</button>
+            <button type="submit" className="lx-btn lx-btn--primary" disabled={busy || !baseReady || (needsModel && (loadingModels || !artifactId)) || enabledEngines.length === 0 || draftId !== null}>{busy ? t('analysis.modal.saving') : t('analysis.modal.submit')}</button>
           </div>
         </form>
       </div>

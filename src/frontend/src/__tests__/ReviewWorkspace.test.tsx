@@ -181,7 +181,7 @@ describe('ReviewWorkspace (T-037 Core Workspace Component)', () => {
 
     await screen.findByText('QC-00101');
     expect(
-      screen.getByText(/Chưa có revision của Snapshot đã xác thực/)
+      screen.getByText(/Chưa có bản sửa đổi của Snapshot đã xác thực/)
     ).toBeDefined();
 
     const submitBtn = screen.getByRole('button', { name: 'Lưu quyết định' });
@@ -193,7 +193,7 @@ describe('ReviewWorkspace (T-037 Core Workspace Component)', () => {
     await renderWorkspace({ anchorPolicyVersion: null });
 
     await screen.findByText('QC-00101');
-    fireEvent.click(screen.getByRole('button', { name: 'Frame Review' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Review theo Frame' }));
 
     expect(
       screen.getByText(/Tạo issue thủ công tạm khoá: thiếu phiên bản chính sách neo đã duyệt/)
@@ -737,7 +737,7 @@ describe('ReviewWorkspace nối API MBE-01/MBE-02 (workspace, evidence AI, case 
     await renderWired(caseResponse, { snapshotRevision: null });
     await screen.findByText('QC-00101');
 
-    expect(screen.queryByText(/Chưa có revision của Snapshot đã xác thực/)).toBeNull();
+    expect(screen.queryByText(/Chưa có bản sửa đổi của Snapshot đã xác thực/)).toBeNull();
     expect(screen.getByText('b3bc71e')).toBeInTheDocument();
   });
 

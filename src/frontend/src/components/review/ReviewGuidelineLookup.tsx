@@ -3,6 +3,7 @@
 import React, { useEffect, useState, useRef } from 'react';
 import { apiClient } from '@/lib/api/client';
 import type { components } from '@/lib/api/contract';
+import { useT } from '@/lib/i18n';
 
 type GuidelineRule = components['schemas']['GuidelineRule'];
 
@@ -15,6 +16,7 @@ export function ReviewGuidelineLookup({
   ruleId,
   guidelineVersion,
 }: ReviewGuidelineLookupProps) {
+  const t = useT();
   const trimmedRuleId = ruleId?.trim();
   const trimmedVersion = guidelineVersion?.trim();
   const lookupKey = `${trimmedRuleId || ''}:${trimmedVersion || ''}`;
@@ -60,14 +62,14 @@ export function ReviewGuidelineLookup({
         if (apiErr || !data) {
           // Clear rule so no stale rule remains visible after failure
           setRule(null);
-          setError(`Không tìm thấy quy tắc ${trimmedRuleId} cho guideline version "${trimmedVersion}".`);
+          setError(t('review.guideline.notFound', { rule: trimmedRuleId, version: trimmedVersion }));
           return;
         }
 
         // Verify returned rule_id matches requested rule_id
         if (data.rule_id !== trimmedRuleId) {
           setRule(null);
-          setError(`Mã quy tắc trả về (${data.rule_id}) không khớp với quy tắc yêu cầu (${trimmedRuleId}).`);
+          setError(t('review.guideline.ruleMismatch', { returned: data.rule_id, requested: trimmedRuleId }));
           return;
         }
 
@@ -75,7 +77,7 @@ export function ReviewGuidelineLookup({
         const returnedVersion = data.guideline_version ?? (data as unknown as { version?: string }).version;
         if (returnedVersion !== trimmedVersion) {
           setRule(null);
-          setError(`Phiên bản trả về (${returnedVersion}) không khớp với phiên bản snapshot yêu cầu (${trimmedVersion}).`);
+          setError(t('review.guideline.versionMismatch', { returned: returnedVersion, requested: trimmedVersion }));
           return;
         }
 
@@ -91,7 +93,7 @@ export function ReviewGuidelineLookup({
       .catch((err: unknown) => {
         if (abortCtrl.signal.aborted || currentReqId !== reqSeq.current) return;
         setRule(null);
-        setError(`Lỗi khi tải hướng dẫn kiểm định: ${err instanceof Error ? err.message : 'Lỗi kết nối'}`);
+        setError(t('review.guideline.loadError', { message: err instanceof Error ? err.message : t('review.guideline.connectionError') }));
       })
       .finally(() => {
         if (currentReqId === reqSeq.current) {
@@ -103,11 +105,13 @@ export function ReviewGuidelineLookup({
       reqSeq.current += 1;
       abortCtrl.abort();
     };
+    // `t` only changes with the locale; a locale switch must not refetch or reset the lookup.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [trimmedRuleId, trimmedVersion]);
 
   const missingSnapshotVersion = Boolean(trimmedRuleId && !trimmedVersion);
   const activeError = missingSnapshotVersion
-    ? 'Snapshot không có guideline_version cố định. Không tải rule để tránh sai lệch phiên bản (fail-closed).'
+    ? t('review.guideline.missingVersion')
     : error;
 
   return (
@@ -115,10 +119,10 @@ export function ReviewGuidelineLookup({
       {/* Guidelines Accordion */}
       <details open={Boolean(ruleId)}>
         <summary style={{ cursor: 'pointer', fontSize: '13px', fontWeight: 600 }}>
-          Hướng dẫn liên quan {ruleId ? `· Quy tắc ${ruleId}` : ''}
+          {t('review.guideline.summary')} {ruleId ? `· ${t('review.guideline.summaryRule', { rule: ruleId })}` : ''}
         </summary>
         <div style={{ marginTop: '8px' }}>
-          {loading && <p className="lx-muted" style={{ fontSize: '12px' }}>Đang tải hướng dẫn...</p>}
+          {loading && <p className="lx-muted" style={{ fontSize: '12px' }}>{t('review.guideline.loading')}</p>}
           {activeError && (
             <div className="lx-callout lx-callout--warning" role="alert" style={{ padding: '6px 10px', fontSize: '12px' }}>
               <span className="lx-callout__text">{activeError}</span>
@@ -130,13 +134,13 @@ export function ReviewGuidelineLookup({
                 {rule.content}
               </p>
               <span className="lx-subtle" style={{ fontSize: '11px' }}>
-                Guideline {rule.guideline_version.startsWith('v') ? rule.guideline_version : `v${rule.guideline_version}`} · Mục {rule.section} · Quy tắc {rule.rule_id}
+                {t('review.guideline.meta', { version: rule.guideline_version.startsWith('v') ? rule.guideline_version : `v${rule.guideline_version}`, section: rule.section, rule: rule.rule_id })}
               </span>
             </div>
           )}
           {!ruleId && !loading && (
             <p className="lx-subtle" style={{ fontSize: '12px', margin: '4px 0' }}>
-              Issue không gắn với mã quy tắc guideline cụ thể.
+              {t('review.guideline.noRule')}
             </p>
           )}
         </div>

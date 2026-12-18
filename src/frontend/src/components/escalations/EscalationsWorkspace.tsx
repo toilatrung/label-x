@@ -7,6 +7,7 @@ import { ApiRequestError } from '@/lib/api/client';
 import { errorMessage } from '@/lib/api/errors';
 import { useAuth } from '@/lib/auth/auth-context';
 import { rolesForDataset } from '@/lib/auth/roles';
+import { useI18n, useT, type MessageKey, type TFunction } from '@/lib/i18n';
 import {
   adjudicateIssue,
   cursorFrom,
@@ -24,30 +25,34 @@ import { GuidelineGapModal } from './GuidelineGapModal';
 type Outcome = AdjudicationInput['outcome'];
 type AfterAdjudication = AdjudicationInput['after_adjudication'];
 
-const OUTCOMES: { value: Outcome; label: string; note: string }[] = [
-  { value: 'confirm', label: 'Xác nhận lỗi', note: 'Issue chuyển sang confirmed.' },
-  { value: 'reject', label: 'Bác bỏ', note: 'Issue chuyển sang rejected.' },
-  {
-    value: 'guideline_gap',
-    label: 'Guideline còn thiếu',
-    note: 'Issue tiếp tục ở trạng thái escalated để chờ guideline mới.',
-  },
+const OUTCOMES: { value: Outcome; labelKey: MessageKey; noteKey: MessageKey }[] = [
+  { value: 'confirm', labelKey: 'escalations.outcome.confirm', noteKey: 'escalations.outcome.confirm.note' },
+  { value: 'reject', labelKey: 'escalations.outcome.reject', noteKey: 'escalations.outcome.reject.note' },
+  { value: 'guideline_gap', labelKey: 'escalations.outcome.guidelineGap', noteKey: 'escalations.outcome.guidelineGap.note' },
 ];
 
-const FAMILY_LABELS: Record<string, string> = { E1: 'Thiếu box', E2: 'Sai nhãn', E3: 'Trùng box', structural: 'Cảnh báo cấu trúc' };
-const DECISION_LABELS: Record<string, string> = {
-  confirm: 'Xác nhận lỗi', reject: 'Bác bỏ', uncertain: 'Chưa chắc chắn', escalate: 'Chuyển cấp trên', request_fix: 'Yêu cầu sửa',
-  adjudicate_confirm: 'Phân xử: xác nhận lỗi', adjudicate_reject: 'Phân xử: bác bỏ', adjudicate_guideline_gap: 'Phân xử: guideline còn thiếu',
+const FAMILY_LABELS: Record<string, MessageKey> = {
+  E1: 'escalations.family.E1', E2: 'escalations.family.E2', E3: 'escalations.family.E3', structural: 'escalations.family.structural',
+};
+const DECISION_LABELS: Record<string, MessageKey> = {
+  confirm: 'escalations.reviewDecision.confirm', reject: 'escalations.reviewDecision.reject', uncertain: 'escalations.reviewDecision.uncertain',
+  escalate: 'escalations.reviewDecision.escalate', request_fix: 'escalations.reviewDecision.request_fix',
+  adjudicate_confirm: 'escalations.reviewDecision.adjudicate_confirm', adjudicate_reject: 'escalations.reviewDecision.adjudicate_reject',
+  adjudicate_guideline_gap: 'escalations.reviewDecision.adjudicate_guideline_gap',
 };
 const issueCode = (id: number) => `QC-${String(id).padStart(5, '0')}`;
-const familyLabel = (family: string) => FAMILY_LABELS[family] ?? family;
-// Nhãn tiếng Việt cho mức độ, nguồn và trạng thái issue; giá trị lạ giữ nguyên để không che dữ liệu thật.
-const SEVERITY_LABELS: Record<string, string> = { critical: 'Nghiêm trọng', high: 'Cao', medium: 'Trung bình', minor: 'Nhẹ', low: 'Thấp' };
-const ORIGIN_LABELS: Record<string, string> = { engine: 'Máy', reviewer: 'Reviewer' };
-const STATE_LABELS: Record<string, string> = { escalated: 'Đã chuyển cấp', confirmed: 'Đã xác nhận', rejected: 'Đã bác bỏ', open: 'Đang mở' };
-const severityLabel = (severity: string) => SEVERITY_LABELS[severity] ?? severity;
-const originLabel = (origin: string) => ORIGIN_LABELS[origin] ?? origin;
-const stateLabel = (state: string) => STATE_LABELS[state] ?? state;
+// Nhãn theo ngôn ngữ cho họ lỗi, mức độ, nguồn và trạng thái issue; giá trị lạ giữ nguyên để không che dữ liệu thật.
+const SEVERITY_LABELS: Record<string, MessageKey> = {
+  critical: 'escalations.severity.critical', high: 'escalations.severity.high', medium: 'escalations.severity.medium',
+  minor: 'escalations.severity.minor', low: 'escalations.severity.low',
+};
+const ORIGIN_LABELS: Record<string, MessageKey> = { engine: 'escalations.origin.engine', reviewer: 'escalations.origin.reviewer' };
+const STATE_LABELS: Record<string, MessageKey> = {
+  escalated: 'escalations.state.escalated', confirmed: 'escalations.state.confirmed', rejected: 'escalations.state.rejected', open: 'escalations.state.open',
+};
+function labelOf(t: TFunction, labels: Record<string, MessageKey>, value: string): string {
+  return Object.hasOwn(labels, value) ? t(labels[value]) : value;
+}
 
 function formatValue(value: string | number | null | undefined): string {
   return value === null || value === undefined || value === '' ? '—' : String(value);
@@ -55,20 +60,21 @@ function formatValue(value: string | number | null | undefined): string {
 
 /** Hàng 3 cột của thiết kế: Quyết định của reviewer, Bằng chứng, Hướng dẫn liên quan (dữ liệu thật từ issue). */
 function EscalationSummary({ issue }: { issue: EscalationIssue }) {
+  const t = useT();
   const ruleIds = [...new Set([...(issue.rule_ids ?? []), ...issue.evidence.flatMap((item) => (item.rule_id ? [item.rule_id] : []))])];
   return (
     <div className="lx-grid lx-grid--3">
-      <div className="lx-stack lx-stack--tight"><span className="lx-label">Quyết định của reviewer</span>
-        {issue.review_decisions.length === 0 ? <div className="lx-muted lx-text-13">Chưa có quyết định.</div> : (
+      <div className="lx-stack lx-stack--tight"><span className="lx-label">{t('escalations.summary.decisions')}</span>
+        {issue.review_decisions.length === 0 ? <div className="lx-muted lx-text-13">{t('escalations.summary.noDecisions')}</div> : (
           <table className="lx-table lx-table--sm"><tbody>
             {issue.review_decisions.map((decision) => (
-              <tr key={decision.id}><td>User #{decision.actor_user_id}</td><td><span className="lx-badge">{DECISION_LABELS[decision.decision] ?? decision.decision}</span></td></tr>
+              <tr key={decision.id}><td>{t('escalations.common.userN', { id: decision.actor_user_id })}</td><td><span className="lx-badge">{labelOf(t, DECISION_LABELS, decision.decision)}</span></td></tr>
             ))}
           </tbody></table>
         )}
       </div>
-      <div className="lx-stack lx-stack--tight"><span className="lx-label">Bằng chứng</span>
-        {issue.evidence.length === 0 ? <div className="lx-muted lx-text-13">Issue chưa có bằng chứng.</div> : (
+      <div className="lx-stack lx-stack--tight"><span className="lx-label">{t('escalations.summary.evidence')}</span>
+        {issue.evidence.length === 0 ? <div className="lx-muted lx-text-13">{t('escalations.evidence.none')}</div> : (
           <div className="lx-muted lx-text-13">
             {issue.evidence.map((item, index) => (
               <div key={`${item.engine}:${item.rule_id ?? index}`}>
@@ -78,10 +84,10 @@ function EscalationSummary({ issue }: { issue: EscalationIssue }) {
           </div>
         )}
       </div>
-      <div className="lx-stack lx-stack--tight"><span className="lx-label">Hướng dẫn liên quan</span>
+      <div className="lx-stack lx-stack--tight"><span className="lx-label">{t('escalations.summary.guideline')}</span>
         <div className="lx-muted lx-text-13">
-          {ruleIds.length === 0 ? 'Issue chưa gắn quy tắc.' : <>Quy tắc: <span className="lx-mono">{ruleIds.join(', ')}</span></>}
-          <br /><Link className="lx-link" href="/configuration/guidelines">Tra cứu Models và Guidelines</Link>
+          {ruleIds.length === 0 ? t('escalations.summary.noRules') : <>{t('escalations.summary.rules')} <span className="lx-mono">{ruleIds.join(', ')}</span></>}
+          <br /><Link className="lx-link" href="/configuration/guidelines">{t('escalations.summary.lookupGuidelines')}</Link>
         </div>
       </div>
     </div>
@@ -89,27 +95,28 @@ function EscalationSummary({ issue }: { issue: EscalationIssue }) {
 }
 
 function EscalationDetail({ issue }: { issue: EscalationIssue }) {
+  const { t, tn, formatDateTime } = useI18n();
   return (
     <div className="lx-stack">
-      <section className="lx-card" aria-label={`Bằng chứng issue ${issue.id}`}>
+      <section className="lx-card" aria-label={t('escalations.evidence.aria', { id: issue.id })}>
         <header className="lx-card__head">
-          <h2 className="lx-h2">Bằng chứng</h2>
+          <h2 className="lx-h2">{t('escalations.summary.evidence')}</h2>
           <span className="lx-hint">
-            Vị trí neo: <span className="lx-mono">{issue.anchor.kind}</span> · Chính sách neo:{' '}
+            {t('escalations.evidence.anchor')} <span className="lx-mono">{issue.anchor.kind}</span> · {t('escalations.evidence.anchorPolicy')}{' '}
             <span className="lx-mono">{issue.anchor.policy_version}</span>
           </span>
         </header>
         {issue.evidence.length === 0 ? (
-          <div className="lx-card__body lx-muted">Issue chưa có bằng chứng.</div>
+          <div className="lx-card__body lx-muted">{t('escalations.evidence.none')}</div>
         ) : (
           <div className="lx-scroll">
-            <table className="lx-table" aria-label="Bằng chứng của escalation">
+            <table className="lx-table" aria-label={t('escalations.evidence.tableAria')}>
               <thead>
                 <tr>
-                  <th>Engine / Quy tắc</th>
-                  <th>Kỳ vọng / Thực tế</th>
-                  <th>Dự đoán</th>
-                  <th>Độ tin cậy / Intersection over Union</th>
+                  <th>{t('escalations.evidence.col.engineRule')}</th>
+                  <th>{t('escalations.evidence.col.expectedActual')}</th>
+                  <th>{t('escalations.evidence.col.prediction')}</th>
+                  <th>{t('escalations.evidence.col.confidenceIou')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -121,17 +128,17 @@ function EscalationDetail({ issue }: { issue: EscalationIssue }) {
                     </td>
                     <td>
                       <div>{formatValue(item.expected)}</div>
-                      <div className="lx-cell__sub">Thực tế: {formatValue(item.actual)}</div>
+                      <div className="lx-cell__sub">{t('escalations.evidence.actual')} {formatValue(item.actual)}</div>
                     </td>
                     <td>
                       <div>{formatValue(item.prediction_class)}</div>
                       <div className="lx-cell__sub lx-mono">
-                        {item.prediction_bbox ? JSON.stringify(item.prediction_bbox) : 'Không có bbox'}
+                        {item.prediction_bbox ? JSON.stringify(item.prediction_bbox) : t('escalations.evidence.noBbox')}
                       </div>
                     </td>
                     <td className="lx-num">
                       {formatValue(item.confidence)}
-                      <div className="lx-cell__sub">Intersection over Union: {formatValue(item.iou)}</div>
+                      <div className="lx-cell__sub">{t('escalations.evidence.iou')} {formatValue(item.iou)}</div>
                     </td>
                   </tr>
                 ))}
@@ -141,26 +148,26 @@ function EscalationDetail({ issue }: { issue: EscalationIssue }) {
         )}
       </section>
 
-      <section className="lx-card" aria-label={`Quyết định reviewer của issue ${issue.id}`}>
+      <section className="lx-card" aria-label={t('escalations.decisions.aria', { id: issue.id })}>
         <header className="lx-card__head">
-          <h2 className="lx-h2">Quyết định từng reviewer</h2>
-          <span className="lx-count">{issue.review_decisions.length} quyết định</span>
+          <h2 className="lx-h2">{t('escalations.decisions.title')}</h2>
+          <span className="lx-count">{tn('escalations.decisions.count', issue.review_decisions.length)}</span>
         </header>
         {issue.review_decisions.length === 0 ? (
-          <div className="lx-card__body lx-muted">Chưa có quyết định reviewer.</div>
+          <div className="lx-card__body lx-muted">{t('escalations.decisions.none')}</div>
         ) : (
           <div className="lx-stack lx-card__body">
             {issue.review_decisions.map((decision) => (
               <article className="lx-decision" key={decision.id}>
                 <div className="lx-row">
                   <span className="lx-badge lx-badge--info">{decision.decision}</span>
-                  <strong>User #{decision.actor_user_id}</strong>
+                  <strong>{t('escalations.common.userN', { id: decision.actor_user_id })}</strong>
                   <span className="lx-tag">{decision.actor_role}</span>
                   <time className="lx-cell__sub" dateTime={decision.recorded_at}>
-                    {new Date(decision.recorded_at).toLocaleString('vi-VN')}
+                    {formatDateTime(decision.recorded_at)}
                   </time>
                 </div>
-                <p>{decision.reason || 'Không ghi lý do.'}</p>
+                <p>{decision.reason || t('escalations.decisions.noReason')}</p>
                 <div className="lx-hint">
                   Revision <span className="lx-mono">{decision.revision}</span> · Rule{' '}
                   <span className="lx-mono">{decision.rule_ids.join(', ') || '—'}</span> · Reference{' '}
@@ -177,10 +184,11 @@ function EscalationDetail({ issue }: { issue: EscalationIssue }) {
 
 export function EscalationsWorkspace() {
   const { session, user, datasetId } = useAuth();
+  const { t, tn } = useI18n();
   const queryClient = useQueryClient();
   const [runDraft, setRunDraft] = useState('');
   const [runId, setRunId] = useState<number | undefined>();
-  const [filterError, setFilterError] = useState<string | null>(null);
+  const [filterError, setFilterError] = useState<MessageKey | null>(null);
   const [cursors, setCursors] = useState<(string | null)[]>([null]);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [outcome, setOutcome] = useState<Outcome>('confirm');
@@ -188,7 +196,7 @@ export function EscalationsWorkspace() {
   const [correctLabel, setCorrectLabel] = useState('');
   const [reason, setReason] = useState('');
   const [overrideReason, setOverrideReason] = useState('');
-  const [formError, setFormError] = useState<string | null>(null);
+  const [formError, setFormError] = useState<MessageKey | null>(null);
   const [afterAdjudication, setAfterAdjudication] = useState<AfterAdjudication>('none');
   const [savedCase, setSavedCase] = useState<Adjudication | null>(null);
   const [gapOpen, setGapOpen] = useState(false);
@@ -255,7 +263,7 @@ export function EscalationsWorkspace() {
     event.preventDefault();
     const value = runDraft.trim();
     if (value && !/^[1-9]\d*$/.test(value)) {
-      setFilterError('Run ID phải là số nguyên dương.');
+      setFilterError('escalations.error.runIdInvalid');
       return;
     }
     setFilterError(null);
@@ -271,11 +279,11 @@ export function EscalationsWorkspace() {
     const cleanReason = reason.trim();
     const cleanOverride = overrideReason.trim();
     if (!cleanRule || !cleanReason) {
-      setFormError('Rule ID và lý do là bắt buộc.');
+      setFormError('escalations.error.ruleReasonRequired');
       return;
     }
     if (isOwnEscalation) {
-      setFormError('Người chuyển cấp không được tự phân xử issue này.');
+      setFormError('escalations.error.ownEscalation');
       return;
     }
 
@@ -301,24 +309,24 @@ export function EscalationsWorkspace() {
   return (
     <div className="lx-stack">
       <div className="lx-cols">
-        <section className="lx-card lx-side--list" aria-label="Danh sách escalation" aria-busy={listQuery.isFetching}>
+        <section className="lx-card lx-side--list" aria-label={t('escalations.list.aria')} aria-busy={listQuery.isFetching}>
           <div className="lx-card__head">
-            <h2 className="lx-h2">Chờ phân xử</h2>
-            <span className="lx-hint">{issues.length} case</span>
+            <h2 className="lx-h2">{t('escalations.list.pending')}</h2>
+            <span className="lx-hint">{tn('escalations.list.caseCount', issues.length)}</span>
           </div>
           <form className="lx-toolbar" onSubmit={applyRunFilter}>
             <div className="lx-field lx-escalation-run-filter">
-              <label className="lx-label" htmlFor="escalation-run">Lọc theo Quality Control Run ID</label>
+              <label className="lx-label" htmlFor="escalation-run">{t('escalations.filter.runLabel')}</label>
               <input
                 id="escalation-run"
                 className="lx-input lx-mono"
                 inputMode="numeric"
                 value={runDraft}
                 onChange={(event) => setRunDraft(event.target.value)}
-                placeholder="Tất cả run trong scope"
+                placeholder={t('escalations.filter.runPlaceholder')}
               />
             </div>
-            <button className="lx-btn lx-btn--primary" type="submit">Áp dụng</button>
+            <button className="lx-btn lx-btn--primary" type="submit">{t('escalations.filter.apply')}</button>
             {runId && (
               <button
                 className="lx-btn"
@@ -330,32 +338,32 @@ export function EscalationsWorkspace() {
                   setSelectedId(null);
                 }}
               >
-                Xoá bộ lọc
+                {t('escalations.filter.clear')}
               </button>
             )}
-            {filterError && <span className="lx-hint is-bad" role="alert">{filterError}</span>}
+            {filterError && <span className="lx-hint is-bad" role="alert">{t(filterError)}</span>}
           </form>
 
           {listQuery.isPending ? (
-            <div className="lx-card__body lx-muted" role="status">Đang tải danh sách escalation…</div>
+            <div className="lx-card__body lx-muted" role="status">{t('escalations.list.loadingEscalations')}</div>
           ) : listQuery.isError ? (
             <div className="lx-card__body">
               <div className="lx-callout" role="alert">
                 <div className="lx-callout__text">
-                  <strong>Không tải được danh sách escalation.</strong>
+                  <strong>{t('escalations.list.loadErrorEscalations')}</strong>
                   <div>{errorMessage(listQuery.error)}</div>
                 </div>
                 <button className="lx-btn lx-btn--sm" type="button" onClick={() => listQuery.refetch()}>
-                  Thử lại
+                  {t('escalations.common.retry')}
                 </button>
               </div>
             </div>
           ) : issues.length === 0 ? (
             <div className="lx-card__body lx-review-empty">
-              {runId ? `Không có escalation trong Run #${runId}.` : 'Không có issue nào đang chờ phân xử.'}
+              {runId ? t('escalations.list.emptyRun', { id: runId }) : t('escalations.list.empty')}
             </div>
           ) : (
-            <ul className="lx-list" aria-label="Issue đang chờ phân xử">
+            <ul className="lx-list" aria-label={t('escalations.list.issuesAria')}>
               {issues.map((issue) => {
                 const lastEscalation = issue.review_decisions
                   .filter((decision) => decision.decision === 'escalate' || decision.decision === 'uncertain')
@@ -365,15 +373,15 @@ export function EscalationsWorkspace() {
                     <div className="lx-row lx-row--between">
                       <b className="lx-mono">{issueCode(issue.id)}</b>
                       <span className="lx-badge lx-badge--warning">
-                        {lastEscalation?.decision === 'uncertain' ? 'Chưa chắc chắn' : 'Chuyển cấp trên'}
+                        {lastEscalation?.decision === 'uncertain' ? t('escalations.reviewDecision.uncertain') : t('escalations.reviewDecision.escalate')}
                       </span>
                     </div>
-                    <div className="lx-cell__main lx-mt-1">{familyLabel(issue.family)} · {issue.severity ? severityLabel(issue.severity) : 'Chưa xếp mức'}</div>
+                    <div className="lx-cell__main lx-mt-1">{labelOf(t, FAMILY_LABELS, issue.family)} · {issue.severity ? labelOf(t, SEVERITY_LABELS, issue.severity) : t('escalations.severity.none')}</div>
                     <div className="lx-cell__sub">
-                      {originLabel(issue.origin)} · {stateLabel(issue.state)} · Rule {issue.rule_ids?.join(', ') || '—'} · {issue.evidence.length} bằng chứng · {issue.review_decisions.length} quyết định
+                      {labelOf(t, ORIGIN_LABELS, issue.origin)} · {labelOf(t, STATE_LABELS, issue.state)} · Rule {issue.rule_ids?.join(', ') || '—'} · {tn('escalations.list.evidenceCount', issue.evidence.length)} · {tn('escalations.decisions.count', issue.review_decisions.length)}
                     </div>
                     <button className="lx-btn lx-btn--sm lx-mt-1" type="button" onClick={() => selectIssue(issue)}>
-                      {selected?.id === issue.id ? 'Đang mở' : 'Mở phân xử'}
+                      {selected?.id === issue.id ? t('escalations.list.opened') : t('escalations.list.openCase')}
                     </button>
                   </li>
                 );
@@ -381,8 +389,8 @@ export function EscalationsWorkspace() {
             </ul>
           )}
           <footer className="lx-card__foot">
-            <span>Hiển thị {issues.length} case · Trang {cursors.length}</span>
-            <nav className="lx-pager" aria-label="Phân trang escalation">
+            <span>{tn('escalations.list.shown', issues.length, { page: cursors.length })}</span>
+            <nav className="lx-pager" aria-label={t('escalations.list.pager')}>
               <button
                 className="lx-btn lx-btn--sm"
                 type="button"
@@ -392,7 +400,7 @@ export function EscalationsWorkspace() {
                   setSelectedId(null);
                 }}
               >
-                Trang trước
+                {t('escalations.common.prevPage')}
               </button>
               <button
                 className="lx-btn lx-btn--sm"
@@ -403,7 +411,7 @@ export function EscalationsWorkspace() {
                   setSelectedId(null);
                 }}
               >
-                Trang sau
+                {t('escalations.common.nextPage')}
               </button>
             </nav>
           </footer>
@@ -413,10 +421,10 @@ export function EscalationsWorkspace() {
           {savedCase && (
             <div className="lx-callout lx-callout--info" role="status">
               <div className="lx-callout__text">
-                <strong>Đã lưu Decision Case #{savedCase.id}</strong> · Issue #{savedCase.issue_id} ·{' '}
+                <strong>{t('escalations.saved.title', { id: savedCase.id })}</strong> · Issue #{savedCase.issue_id} ·{' '}
                 <span className="lx-mono">{savedCase.case_version}</span>
                 {savedCase.rework_id ? (
-                  <> · <Link className="lx-link" href="/review/rework">Đã tạo yêu cầu sửa #{savedCase.rework_id}</Link></>
+                  <> · <Link className="lx-link" href="/review/rework">{t('escalations.saved.rework', { id: savedCase.rework_id })}</Link></>
                 ) : null}
               </div>
             </div>
@@ -425,8 +433,8 @@ export function EscalationsWorkspace() {
           {createdGap && (
             <div className="lx-callout lx-callout--info" role="status">
               <div className="lx-callout__text">
-                <strong>Đã tạo Guideline Gap GAP-{String(createdGap.id).padStart(3, '0')}</strong>
-                {createdGap.issue_id ? <> · Issue {issueCode(createdGap.issue_id)}</> : null} · Quy tắc{' '}
+                <strong>{t('escalations.gap.created', { code: `GAP-${String(createdGap.id).padStart(3, '0')}` })}</strong>
+                {createdGap.issue_id ? <> · Issue {issueCode(createdGap.issue_id)}</> : null} · {t('escalations.gap.rulePrefix')}{' '}
                 <span className="lx-mono">{createdGap.rule_id}</span>
               </div>
             </div>
@@ -436,24 +444,24 @@ export function EscalationsWorkspace() {
 
           {selected && (
             <>
-              <section className="lx-card" aria-label={`Form phân xử issue ${selected.id}`}>
+              <section className="lx-card" aria-label={t('escalations.form.aria', { id: selected.id })}>
                 <div className="lx-card__head">
-                  <h2 className="lx-h2"><span className="lx-mono">{issueCode(selected.id)}</span> · {familyLabel(selected.family)}</h2>
-                  <Link className="lx-link lx-text-13" href="/review/workspace">Mở trong Review Workspace</Link>
+                  <h2 className="lx-h2"><span className="lx-mono">{issueCode(selected.id)}</span> · {labelOf(t, FAMILY_LABELS, selected.family)}</h2>
+                  <Link className="lx-link lx-text-13" href="/review/workspace">{t('escalations.form.openWorkspace')}</Link>
                 </div>
                 <form className="lx-card__body lx-stack" onSubmit={submitAdjudication}>
                   <EscalationSummary issue={selected} />
-                  <div className="lx-hint">Backend kiểm tra role, scope, định danh và separation of duties.</div>
+                  <div className="lx-hint">{t('escalations.form.backendHint')}</div>
                   {isOwnEscalation && (
                     <div className="lx-callout" role="alert">
-                      Người dùng hiện tại đã chuyển cấp issue này và không được tự phân xử.
+                      {t('escalations.form.ownEscalationAlert')}
                     </div>
                   )}
                   <fieldset className="lx-fieldset">
-                    <legend className="lx-label">Kết luận phân xử</legend>
+                    <legend className="lx-label">{t('escalations.form.outcome')}</legend>
                     <div className="lx-choices">
                       {OUTCOMES.map((option) => (
-                        <label className="lx-choice" key={option.value} title={option.note}>
+                        <label className="lx-choice" key={option.value} title={t(option.noteKey)}>
                           <input
                             type="radio"
                             name="outcome"
@@ -461,15 +469,15 @@ export function EscalationsWorkspace() {
                             checked={outcome === option.value}
                             onChange={() => setOutcome(option.value)}
                           />
-                          <span>{option.label}</span>
+                          <span>{t(option.labelKey)}</span>
                         </label>
                       ))}
                     </div>
-                    <div className="lx-hint">{OUTCOMES.find((option) => option.value === outcome)?.note}</div>
+                    <div className="lx-hint">{t(OUTCOMES.find((option) => option.value === outcome)!.noteKey)}</div>
                   </fieldset>
                   <div className="lx-grid lx-grid--3">
                     <div className="lx-field">
-                      <label className="lx-label" htmlFor="adjudication-rule">Quy tắc áp dụng *</label>
+                      <label className="lx-label" htmlFor="adjudication-rule">{t('escalations.form.ruleRequired')}</label>
                       {/* TODO(backend): danh sách quy tắc để dùng dropdown như thiết kế; hiện nhập tay kèm gợi ý từ issue */}
                       <input
                         id="adjudication-rule"
@@ -484,7 +492,7 @@ export function EscalationsWorkspace() {
                       </datalist>
                     </div>
                     <div className="lx-field">
-                      <label className="lx-label" htmlFor="adjudication-label">Nhãn đúng</label>
+                      <label className="lx-label" htmlFor="adjudication-label">{t('escalations.form.label')}</label>
                       <input
                         id="adjudication-label"
                         className="lx-input"
@@ -492,14 +500,14 @@ export function EscalationsWorkspace() {
                         onChange={(event) => setCorrectLabel(event.target.value)}
                         list="adjudication-label-options"
                         maxLength={64}
-                        placeholder="Để trống nếu không đổi nhãn"
+                        placeholder={t('escalations.form.labelPlaceholder')}
                       />
                       <datalist id="adjudication-label-options">
                         {[...new Set(selected.evidence.flatMap((item) => (item.prediction_class ? [item.prediction_class] : [])))].map((label) => <option key={label} value={label} />)}
                       </datalist>
                     </div>
                     <div className="lx-field">
-                      <label className="lx-label" htmlFor="adjudication-after">Sau khi phân xử</label>
+                      <label className="lx-label" htmlFor="adjudication-after">{t('escalations.form.after')}</label>
                       <select
                         id="adjudication-after"
                         className="lx-select"
@@ -508,30 +516,30 @@ export function EscalationsWorkspace() {
                         onChange={(event) => setAfterAdjudication(event.target.value as AfterAdjudication)}
                         aria-describedby="adjudication-after-hint"
                       >
-                        <option value="request_rework">Tạo yêu cầu sửa cho annotator</option>
-                        <option value="none">Chỉ ghi nhận quyết định</option>
+                        <option value="request_rework">{t('escalations.form.after.rework')}</option>
+                        <option value="none">{t('escalations.form.after.none')}</option>
                       </select>
                       <span id="adjudication-after-hint" className="lx-hint">
                         {outcome === 'confirm'
-                          ? 'Yêu cầu sửa giao cho annotator của job, kèm deep link sang CVAT.'
-                          : 'Chỉ áp dụng khi xác nhận lỗi.'}
+                          ? t('escalations.form.after.hintConfirm')
+                          : t('escalations.form.after.hintOther')}
                       </span>
                     </div>
                   </div>
                   <div className="lx-field">
-                    <label className="lx-label" htmlFor="adjudication-reason">Lý do phân xử *</label>
+                    <label className="lx-label" htmlFor="adjudication-reason">{t('escalations.form.reasonRequired')}</label>
                     <textarea
                       id="adjudication-reason"
                       className="lx-textarea"
                       value={reason}
                       onChange={(event) => setReason(event.target.value)}
-                      placeholder="Nêu căn cứ để các case tương tự có thể tham chiếu."
+                      placeholder={t('escalations.form.reasonPlaceholder')}
                       required
                     />
                   </div>
                   {isSuperAdmin && (
                     <div className="lx-field">
-                      <label className="lx-label" htmlFor="adjudication-override">Ghi chú quản trị (không bắt buộc)</label>
+                      <label className="lx-label" htmlFor="adjudication-override">{t('escalations.form.override')}</label>
                       <textarea
                         id="adjudication-override"
                         className="lx-textarea"
@@ -541,23 +549,23 @@ export function EscalationsWorkspace() {
                       />
                     </div>
                   )}
-                  {formError && <div className="lx-callout" role="alert">{formError}</div>}
+                  {formError && <div className="lx-callout" role="alert">{t(formError)}</div>}
                   {mutation.isError && (
                     <div className="lx-callout" role="alert">
                       <div className="lx-callout__text">
-                        <strong>Không thể lưu phân xử{mutationCode ? ` (${mutationCode})` : ''}.</strong>
+                        <strong>{t('escalations.form.saveError')}{mutationCode ? ` (${mutationCode})` : ''}.</strong>
                         <div>{errorMessage(mutation.error)}</div>
                       </div>
                     </div>
                   )}
                   <div className="lx-actions lx-actions--end">
-                    <button className="lx-btn" type="button" onClick={() => { setCreatedGap(null); setGapOpen(true); }}>Tạo Guideline Gap</button>
+                    <button className="lx-btn" type="button" onClick={() => { setCreatedGap(null); setGapOpen(true); }}>{t('escalations.gap.create')}</button>
                     <button
                       className="lx-btn lx-btn--primary"
                       type="submit"
                       disabled={mutation.isPending || isOwnEscalation}
                     >
-                      {mutation.isPending ? 'Đang lưu…' : 'Lưu phân xử'}
+                      {mutation.isPending ? t('escalations.form.saving') : t('escalations.form.save')}
                     </button>
                   </div>
                 </form>

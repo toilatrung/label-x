@@ -64,7 +64,7 @@ async function setup(username: string, search: string, options: { reportFailsOnc
   return { calls };
 }
 
-describe('Performance Evaluation on KPI evaluation + effectiveness report', () => {
+describe('Đánh giá hiệu quả on KPI evaluation + effectiveness report', () => {
   it('shows G-3 and G-4 from the server and the random/risk streams separately', async () => {
     const { calls } = await setup('qalead', 'evaluation=5');
     expect(await screen.findByText('92.5%')).toBeTruthy();
@@ -76,7 +76,7 @@ describe('Performance Evaluation on KPI evaluation + effectiveness report', () =
     const risk = screen.getByText('Lấy mẫu theo rủi ro').closest('tr')!;
     expect(within(risk).getByText('25.0%')).toBeTruthy();
     expect((screen.getByLabelText('Phạm vi đánh giá') as HTMLSelectElement).textContent).toContain('#QC-107');
-    expect(screen.getByText('Completed')).toBeTruthy();
+    expect(screen.getByText('Hoàn tất')).toBeTruthy();
     expect(calls.some((r) => new URL(r.url).pathname === '/api/reports/5/' && new URL(r.url).searchParams.get('format') === 'json')).toBe(true);
   });
 
@@ -87,7 +87,7 @@ describe('Performance Evaluation on KPI evaluation + effectiveness report', () =
     expect(screen.getByText('50.0%')).toBeTruthy();
     expect(screen.getByText(/Trên 35 Issue từ candidate đã có quyết định/)).toBeTruthy();
     expect(screen.getByText(/20 \/ 40 frame Snapshot có trong Benchmark/)).toBeTruthy();
-    expect(screen.getByRole('progressbar', { name: 'Benchmark coverage' }).getAttribute('aria-valuenow')).toBe('50');
+    expect(screen.getByRole('progressbar', { name: 'Độ phủ Benchmark' }).getAttribute('aria-valuenow')).toBe('50');
     expect(screen.getAllByText('Dữ liệu minh họa').length).toBe(2);
     expect(screen.getAllByRole('status').filter((n) => n.textContent?.includes(NOT_CONNECTED_MESSAGE))).toHaveLength(2);
   });
@@ -98,29 +98,29 @@ describe('Performance Evaluation on KPI evaluation + effectiveness report', () =
       'C-1': { ...metric(null, 0, 'no_ready_benchmark'), denominator: 40 },
     } });
     expect(await screen.findByText('Chưa đủ mẫu')).toBeTruthy();
-    expect(screen.getByText('Not checked')).toBeTruthy();
+    expect(screen.getByText('Chưa kiểm tra')).toBeTruthy();
     expect(screen.getByText(/Trên 2 Issue từ candidate đã có quyết định/)).toBeTruthy();
     expect(screen.getByText(/no_ready_benchmark/)).toBeTruthy();
-    expect(screen.queryByRole('progressbar', { name: 'Benchmark coverage' })).toBeNull();
+    expect(screen.queryByRole('progressbar', { name: 'Độ phủ Benchmark' })).toBeNull();
   });
 
   it('shows zero computed coverage as a zero progress bar', async () => {
     await setup('qalead', 'evaluation=5', { metricOverrides: {
       'C-1': { ...metric(0, 0, 'snapshot_frames_in_latest_ready_benchmark'), denominator: 40 },
     } });
-    const bar = await screen.findByRole('progressbar', { name: 'Benchmark coverage' });
+    const bar = await screen.findByRole('progressbar', { name: 'Độ phủ Benchmark' });
     expect(bar.getAttribute('aria-valuenow')).toBe('0');
     expect(screen.getByText('0.0%')).toBeTruthy();
   });
 
   it('shows an empty state without an evaluation and creates one through POST /api/evaluations/', async () => {
     const { calls } = await setup('qalead', '');
-    expect(screen.getByText('Chọn evaluation để xem kết quả theo luồng lấy mẫu.')).toBeTruthy();
+    expect(screen.getByText('Chọn đánh giá để xem kết quả theo luồng lấy mẫu.')).toBeTruthy();
     expect(screen.queryByText('92.5%')).toBeNull();
-    fireEvent.change(await screen.findByLabelText('Quality Control Run'), { target: { value: '107' } });
+    fireEvent.change(await screen.findByLabelText('Run kiểm soát chất lượng'), { target: { value: '107' } });
     await waitFor(() => expect((screen.getByLabelText('Reference đã khoá') as HTMLSelectElement).options).toHaveLength(3));
     fireEvent.change(screen.getByLabelText('Reference đã khoá'), { target: { value: '2' } });
-    fireEvent.change(screen.getByLabelText('Score version'), { target: { value: 'score_v0' } });
+    fireEvent.change(screen.getByLabelText('Phiên bản điểm'), { target: { value: 'score_v0' } });
     fireEvent.click(screen.getByRole('button', { name: 'Chạy đánh giá' }));
     await waitFor(() => expect(replace).toHaveBeenCalledWith('/calibration/performance?evaluation=9'));
     const post = calls.find((r) => r.method === 'POST' && new URL(r.url).pathname === '/api/evaluations/')!;

@@ -37,13 +37,13 @@ describe('Dataset context', () => {
     expect(screen.getByRole('img', { name: 'Đã khoá' })).toBeDefined();
   });
 
-  it('marks the Quality Control Run state with a labelled dot and shows the read-only tag', async () => {
+  it('marks the Run kiểm soát chất lượng state with a labelled dot and shows the read-only tag', async () => {
     const api = installMockAuthApi();
     await api.signIn('reviewer');
     render(<AuthProvider><ContextBar activeRun="#QC-077" runState="partial" isReadOnly /></AuthProvider>);
     await screen.findByText('Reviewer');
-    expect(screen.getByRole('img', { name: 'Trạng thái run: Partial' })).toBeDefined();
-    expect(screen.getByText('read-only')).toBeDefined();
+    expect(screen.getByRole('img', { name: 'Trạng thái run: Một phần' })).toBeDefined();
+    expect(screen.getByText('chỉ đọc')).toBeDefined();
     expect(screen.getByText('Guideline')).toBeDefined();
     expect(screen.getByText('Taxonomy')).toBeDefined();
   });

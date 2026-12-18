@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import type { components } from '@/lib/api/contract';
 import { reviewBBox } from '@/lib/review/workspace-api';
+import { DEFAULT_LOCALE, makeT, useT, type TFunction } from '@/lib/i18n';
 import type { SnapshotAnnotation } from './ReviewCanvas';
 import styles from './ReviewIssueAssessment.module.css';
 
@@ -15,24 +16,25 @@ export function isUnmatchedAnnotation(issue: Issue): boolean {
     [issue.anchor.rule_id, ...(issue.rule_ids ?? [])].includes('faster-rcnn-unmatched-annotation');
 }
 
-export function assessmentText(issue: Issue, annotationClass?: string): string {
+/** `t` is optional so existing callers keep the default (Vietnamese) text. */
+export function assessmentText(issue: Issue, annotationClass?: string, t: TFunction = makeT(DEFAULT_LOCALE)): string {
   const labels = [...new Set((issue.evidence ?? []).filter(ev => ev.engine === 'detector')
     .map(ev => ev.prediction_class?.trim()).filter((label): label is string => !!label))];
   if (issue.family === 'E2') {
     if (annotationClass && labels.length && labels.every(label => label === annotationClass)) {
-      return `Annotation và detector đều là ${annotationClass}. Bằng chứng đang hiển thị chưa cho thấy sai khác về lớp. Kiểm tra vùng ảnh trước khi quyết định.`;
+      return t('review.assessment.e2Same', { annotation: annotationClass });
     }
     if (annotationClass && labels.length) {
-      return `Annotation hiện tại là ${annotationClass}; detector đề xuất ${labels.join(', ')}. Hãy kiểm tra loại đối tượng trong vùng được đánh dấu.`;
+      return t('review.assessment.e2Different', { annotation: annotationClass, labels: labels.join(', ') });
     }
-    return 'Cảnh báo nghi ngờ sai nhãn chưa có đủ thông tin để đối chiếu hai lớp. Cần xem ảnh và bằng chứng trước khi kết luận.';
+    return t('review.assessment.e2Unknown');
   }
   if (issue.family === 'E1') return issue.origin === 'reviewer'
-    ? 'Vùng này được reviewer đánh dấu là có thể thiếu annotation. Kiểm tra đối tượng và hướng dẫn trước khi quyết định.'
-    : 'Detector phát hiện một vùng chưa ghép được với annotation. Kiểm tra xem đối tượng có cần được gán nhãn theo hướng dẫn hay không.';
-  if (isUnmatchedAnnotation(issue)) return 'Annotation này chưa được detector ghép với một phát hiện tương ứng. Điều này chưa chứng minh annotation sai hoặc bị trùng.';
-  if (issue.family === 'E3') return 'Các annotation được đánh dấu có thể trùng nhau. Kiểm tra xem chúng mô tả cùng một đối tượng hay hai đối tượng riêng biệt.';
-  return 'Kiểm tra cảnh báo theo bằng chứng và quy tắc liên quan bên dưới. Hệ thống chưa thay đổi annotation.';
+    ? t('review.assessment.e1Reviewer')
+    : t('review.assessment.e1Detector');
+  if (isUnmatchedAnnotation(issue)) return t('review.assessment.unmatched');
+  if (issue.family === 'E3') return t('review.assessment.e3');
+  return t('review.assessment.generic');
 }
 
 export function annotationForIssue(issue: Issue, annotations: SnapshotAnnotation[] = []) {
@@ -65,8 +67,9 @@ function rotatedBounds(box: BBox, rotation = 0): BBox {
 function ComparisonCrop({ frame, box, region, title, color, rotation = 0 }: {
   frame: Frame; box: BBox | null; region: BBox; title: string; color: string; rotation?: number;
 }) {
+  const t = useT();
   const [failed, setFailed] = useState(false);
-  if (!frame.image_url || failed) return <p className="lx-subtle">Không tải được ảnh đối chiếu. Xem ảnh chính hoặc mở trong CVAT.</p>;
+  if (!frame.image_url || failed) return <p className="lx-subtle">{t('review.assessment.cropFailed')}</p>;
   return <svg className={styles.crop} role="img" aria-label={title}
     viewBox={`${region.x1} ${region.y1} ${region.x2 - region.x1} ${region.y2 - region.y1}`}>
     <image href={frame.image_url} width={frame.width!} height={frame.height!} onError={() => setFailed(true)} />
@@ -79,6 +82,7 @@ function ComparisonCrop({ frame, box, region, title, color, rotation = 0 }: {
 export function ReviewIssueAssessment({ issue, frame, annotation, comparisonAnnotation, currentAnnotationClass }: {
   issue: Issue; frame: Frame; annotation?: SnapshotAnnotation; comparisonAnnotation?: SnapshotAnnotation; currentAnnotationClass?: string;
 }) {
+  const t = useT();
   const [fullImage, setFullImage] = useState(false);
   const detectorEvidence = (issue.evidence ?? []).filter(ev => ev.engine === 'detector' && ev.prediction_class);
   const prediction = detectorEvidence[0];
@@ -101,30 +105,30 @@ export function ReviewIssueAssessment({ issue, frame, annotation, comparisonAnno
     if (region.x2 <= region.x1 || region.y2 <= region.y1) region = null;
   }
   const unavailable = (box: BBox | null, subject: string) => !box
-    ? `Chưa có vùng ${subject} để đối chiếu.` : !hasDimensions
-      ? 'Chưa có kích thước ảnh đã xác minh để hiển thị vùng đối chiếu.'
-      : 'Vùng đối chiếu nằm ngoài ảnh hoặc không hợp lệ.';
-  return <section className="lx-stack lx-gap-2" aria-label="Điểm cần kiểm tra và đối chiếu">
-    <h2 className="lx-h2">Điểm cần kiểm tra</h2>
-    <p className={styles.explanation}>{assessmentText(issue, currentAnnotationClass)}</p>
-    <h3 className="lx-h2 lx-h2--sm">Đối chiếu bằng chứng</h3>
+    ? t('review.assessment.noRegion', { subject }) : !hasDimensions
+      ? t('review.assessment.noDimensions')
+      : t('review.assessment.regionInvalid');
+  return <section className="lx-stack lx-gap-2" aria-label={t('review.assessment.sectionLabel')}>
+    <h2 className="lx-h2">{t('review.assessment.heading')}</h2>
+    <p className={styles.explanation}>{assessmentText(issue, currentAnnotationClass, t)}</p>
+    <h3 className="lx-h2 lx-h2--sm">{t('review.assessment.compareHeading')}</h3>
     <div className={styles.comparison}>
       <div className={styles.card}>
-        <span className="lx-muted">Annotation hiện tại</span>
-        <b>{currentAnnotationClass || 'Chưa có thông tin nhãn'}</b>
-        {region && annotationBox ? <ComparisonCrop key={frame.image_url} frame={frame} box={annotationBox} region={region} title="Vùng annotation hiện tại" color="#f2c14e" rotation={annotation?.rotation} />
-          : <p className="lx-subtle">{unavailable(annotationBox, 'annotation')}</p>}
+        <span className="lx-muted">{t('review.assessment.currentAnnotation')}</span>
+        <b>{currentAnnotationClass || t('review.assessment.noLabel')}</b>
+        {region && annotationBox ? <ComparisonCrop key={frame.image_url} frame={frame} box={annotationBox} region={region} title={t('review.assessment.currentRegion')} color="#f2c14e" rotation={annotation?.rotation} />
+          : <p className="lx-subtle">{unavailable(annotationBox, t('review.assessment.subjectAnnotation'))}</p>}
       </div>
       <div className={styles.card}>
-        <span className="lx-muted">{comparisonAnnotation ? 'Annotation cần đối chiếu' : 'Đề xuất detector'}</span>
-        <b>{comparisonAnnotation?.label || prediction?.prediction_class || 'Chưa có đề xuất nhãn'}</b>
-        {region && predictionBox ? <ComparisonCrop key={frame.image_url} frame={frame} box={predictionBox} region={region} title={comparisonAnnotation ? 'Vùng annotation cần đối chiếu' : 'Vùng detector đề xuất'} color="#16877e" rotation={comparisonAnnotation?.rotation} />
-          : <p className="lx-subtle">{unavailable(predictionBox, 'detector')}</p>}
+        <span className="lx-muted">{comparisonAnnotation ? t('review.assessment.compareAnnotation') : t('review.assessment.detectorSuggestion')}</span>
+        <b>{comparisonAnnotation?.label || prediction?.prediction_class || t('review.assessment.noSuggestedLabel')}</b>
+        {region && predictionBox ? <ComparisonCrop key={frame.image_url} frame={frame} box={predictionBox} region={region} title={comparisonAnnotation ? t('review.assessment.compareRegion') : t('review.assessment.detectorRegion')} color="#16877e" rotation={comparisonAnnotation?.rotation} />
+          : <p className="lx-subtle">{unavailable(predictionBox, t('review.assessment.subjectDetector'))}</p>}
       </div>
     </div>
-    {detectorEvidence.length > 1 && <p className="lx-subtle">Hiển thị cặp đầu tiên. Các bằng chứng detector còn lại nằm bên dưới.</p>}
+    {detectorEvidence.length > 1 && <p className="lx-subtle">{t('review.assessment.firstPairOnly')}</p>}
     {region && frame.image_url && <button type="button" className="lx-btn lx-btn--xs" aria-pressed={fullImage} onClick={() => setFullImage(value => !value)}>
-      {fullImage ? 'Xem cận cảnh đối tượng' : 'Xem ngữ cảnh toàn ảnh'}
+      {fullImage ? t('review.assessment.zoomClose') : t('review.assessment.zoomFull')}
     </button>}
   </section>;
 }

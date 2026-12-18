@@ -1426,9 +1426,9 @@ describe('T-035 PR130 Interface Integration Tests (T-037 Preparation)', () => {
 
       expect(screen.getByText(/Mô hình phát hiện.*bicycle/)).toBeInTheDocument();
       expect(screen.getByText(/độ tin cậy 0.00/i)).toBeInTheDocument();
-      expect(screen.getByText(/Intersection over Union \(IoU\) 0.00/i)).toBeInTheDocument();
+      expect(screen.getByText(/Giao trên hợp \(IoU\) 0.00/i)).toBeInTheDocument();
       expect(screen.getByText(/Quy tắc: RULE-VEH-01/i)).toBeInTheDocument();
-      expect(screen.getByText(/Prediction bbox: \[12, 34, 56, 78\]/i)).toBeInTheDocument();
+      expect(screen.getByText(/Bbox dự đoán: \[12, 34, 56, 78\]/i)).toBeInTheDocument();
       expect(screen.getByText(/Thực tế:/i)).toBeInTheDocument();
       expect(screen.getByText('bicycle_detected')).toBeInTheDocument();
       expect(screen.getByText(/Phân tích thất bại/)).toBeInTheDocument();

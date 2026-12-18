@@ -3,15 +3,19 @@
 import React, { useEffect, useState } from 'react';
 import { apiClient, ApiRequestError } from '@/lib/api/client';
 import { errorMessage } from '@/lib/api/errors';
+import { useI18n, type MessageKey } from '@/lib/i18n';
 import type { components } from '@/lib/api/contract';
 
 type Config = components['schemas']['WorkerConfig'];
 type Envelope = components['schemas']['WorkerEnvelope'];
 type Probe = components['schemas']['WorkerProbe'];
 const EMPTY: Config = { revision: 0, name: '', url: '', credential_ref: '', enabled: true, timeout_seconds: 120 };
-const STATES = { ready: 'Sẵn sàng', unavailable: 'Không sẵn sàng', disabled: 'Đã tắt' };
+const STATE_KEYS: Record<Probe['state'], MessageKey> = {
+  ready: 'configuration.worker.state.ready', unavailable: 'configuration.worker.state.unavailable', disabled: 'configuration.worker.state.disabled',
+};
 
 export function GpuWorkerPanel() {
+  const { t, formatDateTime } = useI18n();
   const [saved, setSaved] = useState<Envelope | null>(null);
   const [form, setForm] = useState<Config>(EMPTY);
   const [result, setResult] = useState<Probe | null>(null);
@@ -51,41 +55,41 @@ export function GpuWorkerPanel() {
           : await apiClient.GET('/api/gpu-worker/config/', { cache: 'no-store' });
         if (reply.error || !reply.data) throw new ApiRequestError(reply.response.status, reply.error, reply.response.headers);
         setSaved(reply.data); setForm(reply.data.config ?? EMPTY);
-        if (action === 'save') setNotice('Đã lưu cấu hình. Chỉ áp dụng cho run mới; hãy kiểm tra kết nối.');
+        if (action === 'save') setNotice(t('configuration.worker.saved'));
       }
     } catch (e: unknown) { setError(errorMessage(e)); }
     finally { setBusy(false); }
   }
 
   return <div className="lx-card__body lx-stack" aria-busy={busy}>
-    <p className="lx-muted">Kết nối máy GPU qua HTTPS trong Tailscale. Cấu hình mới chỉ áp dụng cho run mới.</p>
-    <p className="lx-hint">Detector tự nạp model khi GPU Worker khởi động. Kiểm tra kết nối để xác minh CUDA, model và checksum; thao tác này không nạp lại model. Trình duyệt chỉ gọi server Label-X, không gọi trực tiếp máy GPU.</p>
-    {busy && <p role="status">Đang xử lý…</p>}
+    <p className="lx-muted">{t('configuration.worker.intro')}</p>
+    <p className="lx-hint">{t('configuration.worker.hint')}</p>
+    {busy && <p role="status">{t('configuration.worker.processing')}</p>}
     {error && <div className="lx-notice lx-notice--warning" role="alert">{error}</div>}
     {notice && <p role="status">{notice}</p>}
     {saved && <>
-      {!saved.credential_refs.length && <p className="lx-notice lx-notice--warning">Quản trị server cần khai báo credential trước khi lưu.</p>}
-      <form className="lx-stack" aria-label="Cấu hình GPU Worker" onSubmit={e => { e.preventDefault(); void act('save'); }}>
+      {!saved.credential_refs.length && <p className="lx-notice lx-notice--warning">{t('configuration.worker.needCredential')}</p>}
+      <form className="lx-stack" aria-label={t('configuration.worker.formAria')} onSubmit={e => { e.preventDefault(); void act('save'); }}>
         <fieldset disabled={busy} className="lx-fieldset lx-stack">
-          <div className="lx-scroll"><table className="lx-table"><thead><tr><th>Thông số</th><th>Giá trị</th></tr></thead><tbody>
-            <tr><td><label htmlFor="worker-name">Tên worker</label></td><td><input id="worker-name" className="lx-input" value={form.name} maxLength={128} required onChange={e => change('name', e.target.value)} /></td></tr>
-            <tr><td><label htmlFor="worker-url">Địa chỉ HTTPS Tailscale</label></td><td><input id="worker-url" className="lx-input" type="url" value={form.url} maxLength={255} placeholder="https://gpu-worker.tailnet.ts.net" required onChange={e => change('url', e.target.value)} /><small className="lx-hint">Chỉ chấp nhận hostname được quản trị server cho phép: {saved.allowed_hosts.join(', ') || 'chưa khai báo'}.</small></td></tr>
-            <tr><td><label htmlFor="worker-credential">Credential trên server</label></td><td><select id="worker-credential" className="lx-select" value={form.credential_ref} required onChange={e => change('credential_ref', e.target.value)}><option value="">Chọn credential</option>{saved.credential_refs.map(ref => <option key={ref} value={ref}>{ref}</option>)}</select><small className="lx-hint">Không nhập hoặc hiển thị token trên giao diện.</small></td></tr>
-            <tr><td><label htmlFor="worker-timeout">Thời gian chờ inference (giây)</label></td><td><input id="worker-timeout" className="lx-input" type="number" min={10} max={1800} value={form.timeout_seconds} required onChange={e => change('timeout_seconds', Number(e.target.value))} /></td></tr>
-            <tr><td><label htmlFor="worker-enabled">Sử dụng cho run mới</label></td><td><input id="worker-enabled" type="checkbox" checked={form.enabled} onChange={e => change('enabled', e.target.checked)} /></td></tr>
+          <div className="lx-scroll"><table className="lx-table"><thead><tr><th>{t('configuration.worker.col.param')}</th><th>{t('configuration.worker.col.value')}</th></tr></thead><tbody>
+            <tr><td><label htmlFor="worker-name">{t('configuration.worker.name')}</label></td><td><input id="worker-name" className="lx-input" value={form.name} maxLength={128} required onChange={e => change('name', e.target.value)} /></td></tr>
+            <tr><td><label htmlFor="worker-url">{t('configuration.worker.url')}</label></td><td><input id="worker-url" className="lx-input" type="url" value={form.url} maxLength={255} placeholder="https://gpu-worker.tailnet.ts.net" required onChange={e => change('url', e.target.value)} /><small className="lx-hint">{t('configuration.worker.allowedHosts', { hosts: saved.allowed_hosts.join(', ') || t('configuration.worker.notDeclared') })}</small></td></tr>
+            <tr><td><label htmlFor="worker-credential">{t('configuration.worker.credential')}</label></td><td><select id="worker-credential" className="lx-select" value={form.credential_ref} required onChange={e => change('credential_ref', e.target.value)}><option value="">{t('configuration.worker.chooseCredential')}</option>{saved.credential_refs.map(ref => <option key={ref} value={ref}>{ref}</option>)}</select><small className="lx-hint">{t('configuration.worker.noToken')}</small></td></tr>
+            <tr><td><label htmlFor="worker-timeout">{t('configuration.worker.timeout')}</label></td><td><input id="worker-timeout" className="lx-input" type="number" min={10} max={1800} value={form.timeout_seconds} required onChange={e => change('timeout_seconds', Number(e.target.value))} /></td></tr>
+            <tr><td><label htmlFor="worker-enabled">{t('configuration.worker.enabled')}</label></td><td><input id="worker-enabled" type="checkbox" checked={form.enabled} onChange={e => change('enabled', e.target.checked)} /></td></tr>
           </tbody></table></div>
-          <div className="lx-actions"><button className="lx-btn lx-btn--primary" type="submit" disabled={!dirty || !saved.credential_refs.length}>Lưu cấu hình</button><button className="lx-btn" type="button" disabled={dirty || !form.revision} onClick={() => void act('probe')}>Kiểm tra kết nối</button><button className="lx-btn" type="button" onClick={() => void act('reload')}>Tải lại cấu hình</button></div>
+          <div className="lx-actions"><button className="lx-btn lx-btn--primary" type="submit" disabled={!dirty || !saved.credential_refs.length}>{t('configuration.worker.save')}</button><button className="lx-btn" type="button" disabled={dirty || !form.revision} onClick={() => void act('probe')}>{t('configuration.worker.probe')}</button><button className="lx-btn" type="button" onClick={() => void act('reload')}>{t('configuration.worker.reload')}</button></div>
         </fieldset>
       </form>
-      <p className="lx-hint">Lưu trước khi kiểm tra kết nối. Chưa kiểm tra không đồng nghĩa worker sẵn sàng.</p>
-      <div className="lx-scroll"><table className="lx-table" aria-label="Trạng thái GPU Worker"><thead><tr><th>Trạng thái</th><th>Detector</th><th>Thiết bị</th><th>Model</th><th>Ánh xạ lớp</th><th>Checksum</th><th>Kiểm tra lúc</th></tr></thead><tbody><tr>
-        <td><span className={`lx-badge${result?.state === 'ready' ? ' lx-badge--success' : result?.state === 'unavailable' ? ' lx-badge--warning' : ''}`}>{result ? STATES[result.state] : 'Chưa kiểm tra'}</span></td>
-        <td>{detectorReady ? 'Đã nạp và xác minh' : result?.state === 'disabled' ? 'Không sử dụng' : 'Chưa xác minh'}</td>
-        <td>{result?.device ?? '—'}</td><td>{result?.model?.version ?? '—'}</td><td>{result?.model?.class_mapping_version ?? '—'}</td><td className="lx-mono">{result?.model?.sha256 ?? '—'}</td><td>{result ? new Date(result.checked_at).toLocaleString('vi-VN') : '—'}</td>
+      <p className="lx-hint">{t('configuration.worker.saveFirst')}</p>
+      <div className="lx-scroll"><table className="lx-table" aria-label={t('configuration.worker.statusAria')}><thead><tr><th>{t('configuration.worker.col.status')}</th><th>Detector</th><th>{t('configuration.worker.col.device')}</th><th>Model</th><th>{t('configuration.worker.col.mapping')}</th><th>Checksum</th><th>{t('configuration.worker.col.checkedAt')}</th></tr></thead><tbody><tr>
+        <td><span className={`lx-badge${result?.state === 'ready' ? ' lx-badge--success' : result?.state === 'unavailable' ? ' lx-badge--warning' : ''}`}>{result ? t(STATE_KEYS[result.state]) : t('configuration.worker.notChecked')}</span></td>
+        <td>{detectorReady ? t('configuration.worker.detector.verified') : result?.state === 'disabled' ? t('configuration.worker.detector.unused') : t('configuration.worker.detector.unverified')}</td>
+        <td>{result?.device ?? '—'}</td><td>{result?.model?.version ?? '—'}</td><td>{result?.model?.class_mapping_version ?? '—'}</td><td className="lx-mono">{result?.model?.sha256 ?? '—'}</td><td>{result ? formatDateTime(result.checked_at) : '—'}</td>
       </tr></tbody></table></div>
-      <p className="lx-hint">Detector chỉ hiện Đã nạp và xác minh khi kết quả kiểm tra là Sẵn sàng và có model đã xác minh. Không sẵn sàng không đủ để kết luận đang tải hay nạp model thất bại. Kết quả là tại thời điểm kiểm tra, không phải giám sát liên tục.</p>
+      <p className="lx-hint">{t('configuration.worker.detectorHint')}</p>
       {result && <p role="status">{result.message}</p>}
     </>}
-    {!saved && !busy && <button type="button" className="lx-btn" onClick={() => void act('reload')}>Thử lại</button>}
+    {!saved && !busy && <button type="button" className="lx-btn" onClick={() => void act('reload')}>{t('configuration.retry')}</button>}
   </div>;
 }

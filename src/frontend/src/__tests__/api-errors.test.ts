@@ -2,8 +2,8 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
-  ApiRequestError, ERROR_MESSAGES, FALLBACK_ERROR_MESSAGE, NETWORK_ERROR_MESSAGE,
-  SERVER_ERROR_MESSAGE, apiErrorMessage, errorMessage,
+  ApiRequestError, ERROR_MESSAGES, fallbackErrorMessage, networkErrorMessage,
+  serverErrorMessage, apiErrorMessage, errorMessage,
 } from '@/lib/api/errors';
 
 // npm pretest regenerates this file from openapi.yaml. Never duplicate the enum here.
@@ -19,7 +19,7 @@ describe('T-010 error messages from the generated contract', () => {
 
   it.each(contractCodes)('provides a Vietnamese message for %s', (code) => {
     const message = apiErrorMessage(400, code);
-    expect(message).not.toBe(FALLBACK_ERROR_MESSAGE);
+    expect(message).not.toBe(fallbackErrorMessage());
     expect(message.trim().length).toBeGreaterThan(0);
     expect(message).toMatch(/[À-ỹ]/u);
     expect(message).not.toContain(code);
@@ -28,19 +28,19 @@ describe('T-010 error messages from the generated contract', () => {
 
 describe('Error response fallbacks and trace identifiers', () => {
   it.each([400, 401, 403, 404, 409, 422])('has a readable fallback at HTTP %s', (status) => {
-    expect(apiErrorMessage(status)).not.toBe(FALLBACK_ERROR_MESSAGE);
+    expect(apiErrorMessage(status)).not.toBe(fallbackErrorMessage());
     expect(apiErrorMessage(status, 'FUTURE_CODE')).toBe(apiErrorMessage(status));
   });
 
   it.each(['FUTURE_CODE', 'toString', '__proto__', 'constructor'])('safely handles unknown code %s', (code) => {
-    expect(apiErrorMessage(418, code)).toBe(FALLBACK_ERROR_MESSAGE);
+    expect(apiErrorMessage(418, code)).toBe(fallbackErrorMessage());
   });
 
   it.each([500, 502, 503, 599])('shows the request identifier for HTTP %s', (status) => {
     const error = new ApiRequestError(status, {
       code: 'VALIDATION_ERROR', message: 'Internal database credentials', request_id: ' body-id ',
     });
-    expect(error.message).toBe(`${SERVER_ERROR_MESSAGE} Mã yêu cầu: body-id`);
+    expect(error.message).toBe(`${serverErrorMessage()} Mã yêu cầu: body-id`);
     expect(error.message).not.toContain('credentials');
     expect(error.requestId).toBe('body-id');
   });
@@ -48,11 +48,11 @@ describe('Error response fallbacks and trace identifiers', () => {
   it.each([undefined, null, '<html>Error</html>', [], { request_id: 12 }, { request_id: '  ' }])
     ('takes a trace identifier from the header with an invalid body %j', (body) => {
       const error = new ApiRequestError(502, body, new Headers({ 'X-Request-ID': 'header-id' }));
-      expect(error.message).toBe(`${SERVER_ERROR_MESSAGE} Mã yêu cầu: header-id`);
+      expect(error.message).toBe(`${serverErrorMessage()} Mã yêu cầu: header-id`);
     });
 
   it('still shows a safe server message when there is no trace identifier', () => {
-    expect(new ApiRequestError(500).message).toBe(SERVER_ERROR_MESSAGE);
+    expect(new ApiRequestError(500).message).toBe(serverErrorMessage());
   });
 
   it('uses the code rather than raw API text and retains structured field details', () => {
@@ -68,8 +68,8 @@ describe('Error response fallbacks and trace identifiers', () => {
   });
 
   it('handles transport failures consistently without exposing exception diagnostics', () => {
-    expect(errorMessage(new TypeError('failed transport details'))).toBe(NETWORK_ERROR_MESSAGE);
-    expect(errorMessage(null)).toBe(NETWORK_ERROR_MESSAGE);
+    expect(errorMessage(new TypeError('failed transport details'))).toBe(networkErrorMessage());
+    expect(errorMessage(null)).toBe(networkErrorMessage());
     expect(errorMessage(new ApiRequestError(409, { code: 'SCOPE_BUSY' }))).toBe(ERROR_MESSAGES.SCOPE_BUSY);
   });
 });

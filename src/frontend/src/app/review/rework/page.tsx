@@ -5,13 +5,15 @@ import { AppShell } from '@/components/layout/AppShell';
 import { AuthGuard } from '@/components/auth/AuthGuard';
 import { ReworkTracking } from '@/components/review/ReworkTracking';
 import { canAccessRework } from '@/lib/auth/roles';
+import { useI18n } from '@/lib/i18n';
 
 export default function ReworkTrackingPage() {
+  const { t } = useI18n();
   return (
     <AuthGuard
       permissionCheck={canAccessRework}
       requiresIdentity
-      requiredPermissionName="Annotator / Reviewer / Quality Assurance Lead / Super Admin, có liên kết CVAT"
+      requiredPermissionName={t('review.queues.reworkPage.permission')}
     >
       <AppShell
         activeKey="review"
@@ -19,8 +21,8 @@ export default function ReworkTrackingPage() {
         pageHeader={
           <div className="lx-head">
             <div className="lx-head__text">
-              <h1 className="lx-h1">Rework Tracking</h1>
-              <p className="lx-lead">Theo dõi các yêu cầu sửa từ lúc tạo đến khi được xác minh. Annotator sửa trực tiếp trên CVAT; snapshot gốc luôn giữ nguyên.</p>
+              <h1 className="lx-h1">{t('review.queues.reworkPage.title')}</h1>
+              <p className="lx-lead">{t('review.queues.reworkPage.lead')}</p>
             </div>
           </div>
         }

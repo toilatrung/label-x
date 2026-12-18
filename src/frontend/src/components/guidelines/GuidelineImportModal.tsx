@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { errorMessage } from '@/lib/api/errors';
+import { useT } from '@/lib/i18n';
 import { importGuideline, previewGuideline, type TaxonomyDefinition } from '@/lib/guidelines/config-api';
 
 type ImportResult = Awaited<ReturnType<typeof importGuideline>>;
@@ -13,6 +14,7 @@ export function GuidelineImportModal({ onClose, onImported }: {
   onClose: () => void;
   onImported: (result: ImportResult) => void;
 }) {
+  const t = useT();
   const dialog = useRef<HTMLDialogElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const readId = useRef(0);
@@ -38,7 +40,7 @@ export function GuidelineImportModal({ onClose, onImported }: {
     setContent(''); setPreview(null); setError(null); setReading(false);
     setTaxonomyVersion(''); setLabels([{ name: '', attributes: [] }]);
     if (!file) return;
-    if (file.size > 1_000_000) { setError('Tệp Guideline tối đa 1 MB.'); return; }
+    if (file.size > 1_000_000) { setError(t('configuration.import.tooLarge')); return; }
     setReading(true);
     try {
       const text = await file.text();
@@ -82,59 +84,59 @@ export function GuidelineImportModal({ onClose, onImported }: {
     onClick={event => { if (event.target === dialog.current && !busy) dialog.current?.close(); }}>
     <div className="lx-gap">
       <header className="lx-gap__head">
-        <div><h2 id="guideline-import-title">Thêm Guideline</h2>
-          <p id="guideline-import-description">Thêm phiên bản vào thư viện. Chọn Guideline áp dụng cho Dataset khi tạo từng Snapshot.</p></div>
-        <button type="button" className="lx-gap__close" aria-label="Đóng hộp thoại" disabled={busy} onClick={() => dialog.current?.close()}>×</button>
+        <div><h2 id="guideline-import-title">{t('configuration.import.title')}</h2>
+          <p id="guideline-import-description">{t('configuration.import.description')}</p></div>
+        <button type="button" className="lx-gap__close" aria-label={t('configuration.closeDialog')} disabled={busy} onClick={() => dialog.current?.close()}>×</button>
       </header>
       <form className="lx-gap__body" onSubmit={submit}>
         <div className="lx-gap__fields">
           <div className="lx-field">
-            <label className="lx-label" htmlFor="guideline-import-file">Tệp Guideline (YAML)</label>
+            <label className="lx-label" htmlFor="guideline-import-file">{t('configuration.import.file')}</label>
             <div className="lx-file-picker" data-disabled={busy}>
               <input ref={fileInput} className="lx-file-picker__input" id="guideline-import-file" type="file" accept=".yaml,.yml" disabled={busy}
                 aria-describedby="guideline-file-name guideline-file-hint" onChange={event => void chooseFile(event.target.files?.[0])} />
-              <span className="lx-file-picker__button" aria-hidden="true">Chọn tệp</span>
-              <span className="lx-file-picker__name" id="guideline-file-name" title={fileName || 'Chưa chọn tệp'}>{fileName || 'Chưa chọn tệp'}</span>
+              <span className="lx-file-picker__button" aria-hidden="true">{t('configuration.import.chooseFile')}</span>
+              <span className="lx-file-picker__name" id="guideline-file-name" title={fileName || t('configuration.import.noFile')}>{fileName || t('configuration.import.noFile')}</span>
             </div>
-            <p className="lx-hint" id="guideline-file-hint">Tệp tối đa 1 MB. Taxonomy có sẵn được import cùng Guideline; nếu chưa có, nhập bên dưới. Phiên bản đã import không được ghi đè.</p>
+            <p className="lx-hint" id="guideline-file-hint">{t('configuration.import.fileHint')}</p>
           </div>
-          {reading && <p role="status">Đang kiểm tra Guideline…</p>}
-          {preview && <p>{preview.name} · {preview.version} · {preview.rules.length} rule</p>}
-          {preview?.taxonomy && <section className="lx-card lx-card__body" aria-label="Taxonomy từ Guideline">
-            <h3 className="lx-h3">Đã nhận diện taxonomy {preview.taxonomy.version}</h3>
+          {reading && <p role="status">{t('configuration.import.checking')}</p>}
+          {preview && <p>{t('configuration.import.previewLine', { name: preview.name, version: preview.version, count: preview.rules.length })}</p>}
+          {preview?.taxonomy && <section className="lx-card lx-card__body" aria-label={t('configuration.import.taxonomyAria')}>
+            <h3 className="lx-h3">{t('configuration.import.taxonomyDetected', { version: preview.taxonomy.version })}</h3>
             <p>{preview.taxonomy.labels.map(label => label.name).join(', ')}</p>
-            <p className="lx-hint">Taxonomy này sẽ được import cùng Guideline.</p>
+            <p className="lx-hint">{t('configuration.import.taxonomyWillImport')}</p>
           </section>}
           {preview && !preview.taxonomy && <fieldset className="lx-field lx-fieldset" disabled={busy}>
-            <legend className="lx-label">Nhập taxonomy cho Guideline</legend>
-            <p className="lx-hint">Guideline chưa có taxonomy. Nhập phiên bản và đầy đủ các lớp hợp lệ để tiếp tục.</p>
-            <div className="lx-field"><label className="lx-label" htmlFor="manual-taxonomy-version">Phiên bản taxonomy *</label>
+            <legend className="lx-label">{t('configuration.import.manualLegend')}</legend>
+            <p className="lx-hint">{t('configuration.import.manualHint')}</p>
+            <div className="lx-field"><label className="lx-label" htmlFor="manual-taxonomy-version">{t('configuration.import.taxonomyVersion')}</label>
               <input className="lx-input" id="manual-taxonomy-version" value={taxonomyVersion} onChange={event => setTaxonomyVersion(event.target.value)} /></div>
             {labels.map((label, i) => <div className="lx-card lx-card__body lx-stack" key={i}>
-              <div className="lx-field"><label className="lx-label" htmlFor={`manual-label-${i}`}>Tên lớp {i + 1} *</label>
+              <div className="lx-field"><label className="lx-label" htmlFor={`manual-label-${i}`}>{t('configuration.import.className', { n: i + 1 })}</label>
                 <input className="lx-input" id={`manual-label-${i}`} value={label.name} onChange={event => updateLabel(i, { name: event.target.value })} /></div>
               {label.attributes.map((attr, j) => <div className="lx-stack" key={j}>
-                <div className="lx-field"><label className="lx-label" htmlFor={`manual-attr-${i}-${j}`}>Thuộc tính bắt buộc {i + 1}.{j + 1} *</label>
+                <div className="lx-field"><label className="lx-label" htmlFor={`manual-attr-${i}-${j}`}>{t('configuration.import.attribute', { n: `${i + 1}.${j + 1}` })}</label>
                   <input className="lx-input" id={`manual-attr-${i}-${j}`} value={attr.name} onChange={event => updateAttribute(i, j, { name: event.target.value })} /></div>
-                <div className="lx-field"><label className="lx-label" htmlFor={`manual-rule-${i}-${j}`}>Rule cho thuộc tính {i + 1}.{j + 1} *</label>
+                <div className="lx-field"><label className="lx-label" htmlFor={`manual-rule-${i}-${j}`}>{t('configuration.import.attributeRule', { n: `${i + 1}.${j + 1}` })}</label>
                   <select className="lx-select" id={`manual-rule-${i}-${j}`} value={attr.rule_id} onChange={event => updateAttribute(i, j, { rule_id: event.target.value })}>
-                    <option value="">Chọn rule</option>{preview.rules.map(rule => <option key={rule.rule_id} value={rule.rule_id}>{rule.rule_id} · {rule.section}</option>)}
+                    <option value="">{t('configuration.import.chooseRule')}</option>{preview.rules.map(rule => <option key={rule.rule_id} value={rule.rule_id}>{rule.rule_id} · {rule.section}</option>)}
                   </select></div>
-                <div className="lx-field"><label className="lx-label" htmlFor={`manual-values-${i}-${j}`}>Giá trị cho phép {i + 1}.{j + 1}</label>
+                <div className="lx-field"><label className="lx-label" htmlFor={`manual-values-${i}-${j}`}>{t('configuration.import.allowedValues', { n: `${i + 1}.${j + 1}` })}</label>
                   <textarea className="lx-textarea" id={`manual-values-${i}-${j}`} rows={2} value={attr.values} onChange={event => updateAttribute(i, j, { values: event.target.value })} />
-                  <span className="lx-hint">Mỗi dòng một giá trị. Để trống nếu chỉ cần kiểm tra có giá trị.</span></div>
-                <button type="button" className="lx-btn lx-btn--sm" onClick={() => updateLabel(i, { attributes: label.attributes.filter((_, k) => k !== j) })}>Xóa thuộc tính {i + 1}.{j + 1}</button>
+                  <span className="lx-hint">{t('configuration.import.valuesHint')}</span></div>
+                <button type="button" className="lx-btn lx-btn--sm" onClick={() => updateLabel(i, { attributes: label.attributes.filter((_, k) => k !== j) })}>{t('configuration.import.removeAttribute', { n: `${i + 1}.${j + 1}` })}</button>
               </div>)}
-              <div className="lx-row"><button type="button" className="lx-btn lx-btn--sm" onClick={() => updateLabel(i, { attributes: [...label.attributes, { name: '', rule_id: '', values: '' }] })}>Thêm thuộc tính bắt buộc cho lớp {i + 1}</button>
-                <button type="button" className="lx-btn lx-btn--sm" disabled={labels.length === 1} onClick={() => setLabels(current => current.filter((_, k) => k !== i))}>Xóa lớp {i + 1}</button></div>
+              <div className="lx-row"><button type="button" className="lx-btn lx-btn--sm" onClick={() => updateLabel(i, { attributes: [...label.attributes, { name: '', rule_id: '', values: '' }] })}>{t('configuration.import.addAttribute', { n: i + 1 })}</button>
+                <button type="button" className="lx-btn lx-btn--sm" disabled={labels.length === 1} onClick={() => setLabels(current => current.filter((_, k) => k !== i))}>{t('configuration.import.removeClass', { n: i + 1 })}</button></div>
             </div>)}
-            <button type="button" className="lx-btn" onClick={() => setLabels(current => [...current, { name: '', attributes: [] }])}>Thêm lớp</button>
+            <button type="button" className="lx-btn" onClick={() => setLabels(current => [...current, { name: '', attributes: [] }])}>{t('configuration.import.addClass')}</button>
           </fieldset>}
         </div>
         {error && <div role="alert" className="lx-gap__notice">{error}</div>}
         <div className="lx-gap__actions">
-          <button type="button" className="lx-btn" disabled={busy} onClick={() => dialog.current?.close()}>Hủy</button>
-          <button type="submit" className="lx-btn lx-btn--primary" disabled={!canImport}>{busy ? 'Đang import…' : 'Import Guideline'}</button>
+          <button type="button" className="lx-btn" disabled={busy} onClick={() => dialog.current?.close()}>{t('configuration.cancel')}</button>
+          <button type="submit" className="lx-btn lx-btn--primary" disabled={!canImport}>{busy ? t('configuration.import.importing') : t('configuration.import.submit')}</button>
         </div>
       </form>
     </div>

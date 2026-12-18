@@ -65,15 +65,15 @@ describe('Snapshot (Snapshot.dc.html)', () => {
     expect(screen.queryByRole('link', { name: 'Lịch sử snapshot' })).toBeNull();
     expect(screen.getByRole('heading', { name: 'Tạo snapshot mới' })).toBeDefined();
     expect(screen.getByRole('heading', { name: 'Snapshot đang dùng' })).toBeDefined();
-    expect(screen.getByLabelText('Annotation revision')).toBeDefined();
-    // DEC-022: seed và cấu hình chọn khi tạo Quality Control Run, không thuộc Snapshot.
-    expect(screen.getByText('Chọn khi tạo Quality Control Run')).toBeDefined();
+    expect(screen.getByLabelText('Bản sửa đổi annotation')).toBeDefined();
+    // DEC-022: seed và cấu hình chọn khi tạo Run kiểm soát chất lượng, không thuộc Snapshot.
+    expect(screen.getByText('Chọn khi tạo Run kiểm soát chất lượng')).toBeDefined();
     expect(screen.queryByLabelText('Mã hạt giống lấy mẫu (seed)')).toBeNull();
     const side = within(await screen.findByRole('region', { name: 'Snapshot đang dùng' }));
     expect(await side.findByText('abc')).toBeDefined();
     expect(side.getByText('Đã khoá')).toBeDefined();
     expect(side.getByText('Mô hình độc lập')).toBeDefined();
-    // Mô hình, cấu hình và seed lấy từ Quality Control Run đầu tiên của GET /api/snapshots/{id}/runs/.
+    // Mô hình, cấu hình và seed lấy từ Run kiểm soát chất lượng đầu tiên của GET /api/snapshots/{id}/runs/.
     await waitFor(() => expect(api.getSnapshotRuns).toHaveBeenCalledWith(7, undefined, expect.anything()));
     expect(await side.findByText('detector v4.1')).toBeDefined();
     expect(side.getByText('cfg-2026.10.1')).toBeDefined();
@@ -93,7 +93,7 @@ describe('Snapshot (Snapshot.dc.html)', () => {
     vi.mocked(api.getSnapshotRuns).mockResolvedValue({ results: [], next: null, previous: null } as never);
     wrap(<AnalysisPage />);
     const side = within(await screen.findByRole('region', { name: 'Snapshot đang dùng' }));
-    expect(await side.findByText(/chưa có Quality Control Run nên chưa có mô hình/)).toBeDefined();
+    expect(await side.findByText(/chưa có Run kiểm soát chất lượng nên chưa có mô hình/)).toBeDefined();
   });
 
   it('shows the dataset error with a retry instead of sample data, and keeps the real snapshot in use', async () => {
@@ -122,9 +122,9 @@ describe('Snapshot (Snapshot.dc.html)', () => {
 describe('Annotation revision (GET /api/datasets/{id}/revisions/)', () => {
   it('lists real locked revisions after the current CVAT revision and links the picked one to its snapshot', async () => {
     wrap(<AnalysisPage />);
-    const select = await screen.findByLabelText('Annotation revision') as HTMLSelectElement;
+    const select = await screen.findByLabelText('Bản sửa đổi annotation') as HTMLSelectElement;
     await waitFor(() => expect(select.options).toHaveLength(2));
-    expect(select.options[0].textContent).toBe('Revision hiện tại của CVAT (tính khi tạo snapshot)');
+    expect(select.options[0].textContent).toBe('Bản sửa đổi hiện tại của CVAT (tính khi tạo snapshot)');
     expect(select.options[1].textContent).toMatch(/^abc · SNP-007 · /);
     expect(screen.queryByText(/a91f3c|7be204/)).toBeNull();
     fireEvent.change(select, { target: { value: '7' } });
@@ -137,7 +137,7 @@ describe('Annotation revision (GET /api/datasets/{id}/revisions/)', () => {
       { code: 'BUSINESS_RULE_UNMET', message: 'CVAT lỗi' }, new Headers({ 'X-Request-ID': 'req-1' })));
     wrap(<AnalysisPage />);
     const main = within(await screen.findByRole('region', { name: 'Tạo snapshot mới' }));
-    expect(await main.findByText(/Không đọc được revision từ CVAT\. Máy chủ gặp lỗi.*req-1/)).toBeDefined();
+    expect(await main.findByText(/Không đọc được bản sửa đổi từ CVAT\. Máy chủ gặp lỗi.*req-1/)).toBeDefined();
     fireEvent.click(main.getByRole('button', { name: 'Thử lại' }));
     await waitFor(() => expect(api.getDatasetRevisions).toHaveBeenCalledTimes(2));
   });
@@ -194,14 +194,14 @@ describe('Snapshot create form scope', () => {
 });
 
 describe('Snapshot history (SnapshotHistory.dc.html)', () => {
-  it('uses the design columns with real snapshots and links each to its latest Quality Control Run', async () => {
+  it('uses the design columns with real snapshots and links each to its latest Run kiểm soát chất lượng', async () => {
     wrap(<SnapshotHistoryPage />);
     expect(await screen.findByRole('heading', { name: 'Lịch sử snapshot' })).toBeDefined();
     expect(screen.getByRole('link', { name: 'Về Snapshot' }).getAttribute('href')).toBe('/analysis');
     // SnapshotHistory.dc.html không có FlowNav: trang này mở bằng nút từ Snapshot, không phải một bước.
     expect(screen.queryByRole('navigation', { name: 'Quy trình phân tích' })).toBeNull();
     const headers = (await screen.findAllByRole('columnheader')).map(th => th.textContent);
-    expect(headers).toEqual(['Snapshot', 'Dataset', 'Revision', 'Frame', 'Quality Control Run', 'Trạng thái']);
+    expect(headers).toEqual(['Snapshot', 'Dataset', 'Bản sửa đổi', 'Frame', 'Run kiểm soát chất lượng', 'Trạng thái']);
     expect(screen.getByRole('link', { name: 'SNP-007' }).getAttribute('href')).toBe('/analysis?snapshotId=7');
     const row = within(screen.getByRole('link', { name: 'SNP-007' }).closest('tr') as HTMLElement);
     expect(row.getByText('Urban')).toBeDefined();

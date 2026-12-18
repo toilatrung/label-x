@@ -81,7 +81,7 @@ describe('Đánh giá lại candidate bằng AI (A-4, A-5)', () => {
   });
 
   it.each([
-    [409, { code: 'BUSINESS_RULE_UNMET', message: 'stale', details: { reason_code: 'stale_revision' } }, /revision mới hơn revision đang mở/],
+    [409, { code: 'BUSINESS_RULE_UNMET', message: 'stale', details: { reason_code: 'stale_revision' } }, /bản sửa đổi mới hơn bản sửa đổi đang mở/],
     [409, { code: 'IDEMPOTENCY_KEY_REUSED', message: 'reused' }, /Mã yêu cầu đã được dùng với nội dung khác/],
     [422, { code: 'BUSINESS_RULE_UNMET', message: 'Run không bật VLM hoặc thiếu cấu hình/taxonomy; không thể đánh giá lại.' }, /Run không bật VLM/],
   ])('explains a %i answer inside the dialog', async (status, body, text) => {
@@ -114,7 +114,7 @@ describe('Đánh giá lại candidate bằng AI (A-4, A-5)', () => {
     expect(polls).toBe(stopped);
     poll = () => { polls++; return Response.json(evaluation('failed')); };
     fireEvent.click(within(panel).getByRole('button', { name: 'Kiểm tra lại' }));
-    expect(await within(panel).findByText('Failed')).toBeDefined();
+    expect(await within(panel).findByText('Thất bại')).toBeDefined();
     expect(polls).toBe(stopped + 1);
   });
 });

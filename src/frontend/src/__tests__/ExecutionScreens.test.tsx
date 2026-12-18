@@ -129,15 +129,15 @@ describe('Execution screens on real API contract', () => {
   it('shows coverage exclusion reason/version, shard error, and truthful statuses', async () => {
     const { calls } = await setup('qalead', <ExecutionHistoryPage />);
     expect(await screen.findByText(/not_applicable: 1/)).toBeDefined();
-    expect(screen.getByText(/Applicability version: 2026.10/)).toBeDefined();
+    expect(screen.getByText(/Phiên bản áp dụng: 2026.10/)).toBeDefined();
     expect(screen.getByText('worker timeout')).toBeDefined();
     expect(screen.getByText(/disabled/)).toBeDefined();
-    expect(screen.getByRole('columnheader', { name: 'Quality Control Run' })).toBeDefined();
+    expect(screen.getByRole('columnheader', { name: 'Run kiểm soát chất lượng' })).toBeDefined();
     expect(screen.getByRole('columnheader', { name: 'Snapshot' })).toBeDefined();
     expect(screen.getByRole('columnheader', { name: 'Bắt đầu' })).toBeDefined();
     expect(screen.queryByRole('link', { name: 'Chạy phân tích mới' })).toBeNull();
-    expect(screen.getByRole('link', { name: 'Mở Review Queues →' })).toBeDefined();
-    expect(screen.getByRole('button', { name: 'Chạy lại Duplicate / Overlap' })).toBeDefined();
+    expect(screen.getByRole('link', { name: 'Mở Hàng đợi review →' })).toBeDefined();
+    expect(screen.getByRole('button', { name: 'Chạy lại Trùng lặp / Chồng lấn' })).toBeDefined();
     expect(screen.getAllByRole('cell').filter((cell) => cell.textContent === '—')).toHaveLength(2);
     expect(screen.queryByText(/Không cộng Coverage giữa các engine/)).toBeNull();
     expect(calls.some((request) => new URL(request.url).pathname === '/api/runs/12/ledger/')).toBe(true);
@@ -148,7 +148,7 @@ describe('Execution screens on real API contract', () => {
 
   it('retries only the selected failed engine in the selected QC run', async () => {
     const { calls } = await setup('qalead', <ExecutionHistoryPage />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Chạy lại Duplicate / Overlap' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Chạy lại Trùng lặp / Chồng lấn' }));
     await waitFor(() => expect(calls.filter(request => new URL(request.url).pathname === '/api/runs/12/retry-failed/' && request.method === 'POST')).toHaveLength(1));
     const request = calls.find(request => new URL(request.url).pathname === '/api/runs/12/retry-failed/' && request.method === 'POST')!;
     expect(await request.clone().json()).toEqual({ engine: 'duplicate' });
@@ -157,7 +157,7 @@ describe('Execution screens on real API contract', () => {
 
   it('shows single-engine retry for a cancelled QC with failed engine units', async () => {
     const { calls } = await setup('qalead', <ExecutionHistoryPage />, { runStatus: 'cancelled' });
-    fireEvent.click(await screen.findByRole('button', { name: 'Chạy lại Duplicate / Overlap' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Chạy lại Trùng lặp / Chồng lấn' }));
     await waitFor(() => expect(calls.filter(request => new URL(request.url).pathname === '/api/runs/12/retry-failed/' && request.method === 'POST')).toHaveLength(1));
     const request = calls.find(request => new URL(request.url).pathname === '/api/runs/12/retry-failed/' && request.method === 'POST')!;
     expect(await request.clone().json()).toEqual({ engine: 'duplicate' });
@@ -185,26 +185,26 @@ describe('Execution screens on real API contract', () => {
     expect(calls.some((request) => request.method === 'POST' && new URL(request.url).pathname === '/api/runs/')).toBe(false);
   });
 
-  it('keeps Review Queues navigation visible for QC admin while write actions stay hidden', async () => {
+  it('keeps Hàng đợi review navigation visible for QC admin while write actions stay hidden', async () => {
     searchParamsState.current = 'run=12';
     const { calls } = await setup('qcadmin', <ExecutionHistoryPage />);
     await screen.findByRole('option', { name: /Urban/ });
     fireEvent.change(await screen.findByLabelText('Dataset'), { target: { value: '1' } });
 
-    expect(await screen.findByRole('link', { name: 'Mở Review Queues →' })).toBeDefined();
+    expect(await screen.findByRole('link', { name: 'Mở Hàng đợi review →' })).toBeDefined();
     expect(screen.queryByRole('button', { name: /Chạy lại/ })).toBeNull();
     expect(calls.some((request) => request.method === 'POST')).toBe(false);
   });
 
-  it('uses the shared display formats and design labels on Execution History', async () => {
+  it('uses the shared display formats and design labels on Lịch sử thực thi', async () => {
     await setup('qalead', <ExecutionHistoryPage />);
     const table = within(await screen.findByRole('region', { name: 'Các lần chạy' }));
     expect(table.queryByText('Dữ liệu thật từ LabelX API')).toBeNull();
-    // Snapshot code is padded (SNP-004) and the start time is YYYY-MM-DD HH:mm.
+    // Snapshot code is padded (SNP-004) and the start time is DD/MM/YYYY HH:mm (Vietnamese default).
     expect((await table.findAllByText('SNP-004')).length).toBeGreaterThan(0);
     const start = new Date('2026-10-09T00:00:00Z');
     const pad = (n: number) => String(n).padStart(2, '0');
-    expect(table.getByText(`${start.getFullYear()}-${pad(start.getMonth() + 1)}-${pad(start.getDate())} ${pad(start.getHours())}:${pad(start.getMinutes())}`)).toBeDefined();
+    expect(table.getByText(`${pad(start.getDate())}/${pad(start.getMonth() + 1)}/${start.getFullYear()} ${pad(start.getHours())}:${pad(start.getMinutes())}`)).toBeDefined();
     // The Dataset picker lives inside the runs card instead of floating above the layout.
     expect(table.getByLabelText('Dataset')).toBeDefined();
     expect(screen.queryByText(/Config v7|kết quả QC/)).toBeNull();
@@ -216,12 +216,12 @@ describe('Execution screens on real API contract', () => {
     await screen.findByRole('option', { name: /Urban/ });
     const dataset = await screen.findByLabelText('Dataset');
     fireEvent.change(dataset, { target: { value: '1' } });
-    expect(await screen.findByRole('link', { name: 'Mở Review Queues →' })).toBeDefined();
+    expect(await screen.findByRole('link', { name: 'Mở Hàng đợi review →' })).toBeDefined();
     const detailCallsBefore = calls.filter((request) => new URL(request.url).pathname === '/api/runs/12/').length;
 
     fireEvent.change(screen.getByLabelText('Dataset'), { target: { value: '2' } });
 
-    await waitFor(() => expect(screen.queryByRole('link', { name: 'Mở Review Queues →' })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('link', { name: 'Mở Hàng đợi review →' })).toBeNull());
     expect(calls.filter((request) => new URL(request.url).pathname === '/api/runs/12/').length).toBe(detailCallsBefore);
   });
 
@@ -232,7 +232,7 @@ describe('Execution screens on real API contract', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Tạo phiên bản cấu hình' }));
     fireEvent.click(screen.getByRole('checkbox', { name: 'Mô hình độc lập (Detector)' }));
     await screen.findByRole('option', { name: /Faster R-CNN/ });
-    fireEvent.change(screen.getByLabelText('Model Detector'), { target: { value: '1' } });
+    fireEvent.change(screen.getByLabelText('Mô hình Detector'), { target: { value: '1' } });
     fireEvent.change(screen.getByLabelText(/Tên cấu hình/), { target: { value: 'New config' } });
     fireEvent.click(screen.getByRole('button', { name: 'Tạo và phát hành' }));
     await waitFor(() => expect(calls.some((request) => new URL(request.url).pathname === '/api/config-versions/8/publish/')).toBe(true));
@@ -259,7 +259,7 @@ describe('Execution screens on real API contract', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Tạo phiên bản cấu hình' }));
     fireEvent.click(screen.getByRole('checkbox', { name: 'Mô hình độc lập (Detector)' }));
     await screen.findByRole('option', { name: /Faster R-CNN/ });
-    fireEvent.change(screen.getByLabelText('Model Detector'), { target: { value: '1' } });
+    fireEvent.change(screen.getByLabelText('Mô hình Detector'), { target: { value: '1' } });
     fireEvent.change(screen.getByLabelText(/Tên cấu hình/), { target: { value: 'New config' } });
     fireEvent.click(screen.getByRole('button', { name: 'Tạo và phát hành' }));
     expect(await screen.findByText(/Mã yêu cầu: cfg-publish-503/)).toBeDefined();
@@ -275,17 +275,17 @@ describe('Execution screens on real API contract', () => {
     await setup('qalead', <AnalysisConfigPage />);
     expect(await screen.findByText('Chưa chọn phiên bản cấu hình')).toBeDefined();
     expect(screen.getByText(/Chọn một phiên bản cấu hình đã phát hành ở cột "Sẵn sàng chạy"/)).toBeDefined();
-    expect(screen.queryByText('Duplicate / Overlap')).toBeNull();
+    expect(screen.queryByText('Trùng lặp / Chồng lấn')).toBeNull();
   });
 
   it('displays read-only engine configuration in AnalysisConfig when published config is selected (T-029 / F-1)', async () => {
     const { calls } = await setup('qalead', <AnalysisConfigPage />);
     expect(await screen.findByText('Chưa chọn phiên bản cấu hình')).toBeDefined();
     fireEvent.change(screen.getByLabelText('Phiên bản cấu hình'), { target: { value: '7' } });
-    expect(await screen.findByText('Duplicate / Overlap')).toBeDefined();
+    expect(await screen.findByText('Trùng lặp / Chồng lấn')).toBeDefined();
     expect(screen.getByText('Engine kiểm tra')).toBeDefined();
-    expect(screen.getByText(/Intersection over Union ≥ 0.85/)).toBeDefined();
-    expect((screen.getByRole('checkbox', { name: 'Duplicate / Overlap: bật' }) as HTMLInputElement).checked).toBe(true);
+    expect(screen.getByText(/Giao trên hợp \(IoU\) ≥ 0.85/)).toBeDefined();
+    expect((screen.getByRole('checkbox', { name: 'Trùng lặp / Chồng lấn: bật' }) as HTMLInputElement).checked).toBe(true);
     expect(screen.getByLabelText('Ngưỡng và model tham chiếu').textContent).toContain('"tau_loc": 0.55');
     expect(screen.getByLabelText('Ngưỡng và model tham chiếu').textContent).toContain('detector-v2');
     const configCall = calls.find((r) => new URL(r.url).pathname === '/api/config-versions/' && r.method === 'GET');
@@ -293,9 +293,9 @@ describe('Execution screens on real API contract', () => {
     expect(new URL(configCall!.url).searchParams.get('status')).toBe('published');
   });
 
-  it('lays out Analysis Configuration like the design: engine table and sampling on the left, readiness on the right', async () => {
+  it('lays out Cấu hình phân tích like the design: engine table and sampling on the left, readiness on the right', async () => {
     await setup('qcadmin', <AnalysisConfigPage />);
-    expect(await screen.findByRole('heading', { name: 'Analysis Configuration' })).toBeDefined();
+    expect(await screen.findByRole('heading', { name: 'Cấu hình phân tích' })).toBeDefined();
     // The design has no header action and no "real data" label; sample data is only on the sampling region.
     expect(screen.queryByRole('link', { name: 'Lịch sử thực thi' })).toBeNull();
     expect(screen.queryByText('Dữ liệu thật từ LabelX API')).toBeNull();
@@ -305,7 +305,7 @@ describe('Execution screens on real API contract', () => {
     // Dataset is a select (also for a global role), not a bare number input.
     const dataset = await screen.findByLabelText('Dataset');
     expect(dataset.tagName).toBe('SELECT');
-    expect(await ready.findByRole('option', { name: /Urban · project #31/ })).toBeDefined();
+    expect(await ready.findByRole('option', { name: /Urban · dự án #31/ })).toBeDefined();
     // Empty state is neutral, not a red callout.
     fireEvent.change(await ready.findByLabelText('Phiên bản cấu hình'), { target: { value: '' } });
     const empty = await screen.findByText('Chưa chọn phiên bản cấu hình');
@@ -320,7 +320,7 @@ describe('Execution screens on real API contract', () => {
     expect(screen.queryByLabelText(/Tên cấu hình/)).toBeNull();
     expect(screen.queryByRole('checkbox')).toBeNull();
     expect(screen.queryByLabelText('Ngưỡng tin cậy Detector')).toBeNull();
-    fireEvent.change(screen.getByLabelText('Model Detector'), { target: { value: '1' } });
+    fireEvent.change(screen.getByLabelText('Mô hình Detector'), { target: { value: '1' } });
     fireEvent.click(screen.getByRole('button', { name: 'Chọn model' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(calls.filter(r => r.method === 'POST')).toHaveLength(0);
@@ -367,7 +367,7 @@ describe('Execution screens on real API contract', () => {
     fireEvent.click(dialog.getByRole('checkbox', { name: 'Metric' }));
     fireEvent.change(dialog.getByLabelText(/Tên cấu hình/), { target: { value: 'Metric exclusive' } });
     await dialog.findByRole('option', { name: /Faster R-CNN/ });
-    fireEvent.change(dialog.getByLabelText('Model Detector'), { target: { value: '1' } });
+    fireEvent.change(dialog.getByLabelText('Mô hình Detector'), { target: { value: '1' } });
     fireEvent.click(dialog.getByRole('button', { name: 'Tạo và phát hành' }));
     await waitFor(() => expect(calls.some(r => new URL(r.url).pathname === '/api/config-versions/8/publish/')).toBe(true));
     const request = calls.find(r => r.method === 'POST' && new URL(r.url).pathname === '/api/config-versions/')!;
@@ -394,7 +394,7 @@ describe('Execution screens on real API contract', () => {
       expect(calls.some(r => r.method === 'POST' && new URL(r.url).pathname === '/api/runs/')).toBe(false);
     } else {
       // Choosing a replacement must not silently run with the previous valid GT.
-      fireEvent.change(screen.getByLabelText('Upload Ground Truth'), { target: { files: [new File(['{}'], 'invalid-replacement.json')] } });
+      fireEvent.change(screen.getByLabelText('Tải lên Ground Truth'), { target: { files: [new File(['{}'], 'invalid-replacement.json')] } });
       await waitFor(() => expect((screen.getByRole('button', { name: 'Chạy phân tích' }) as HTMLButtonElement).disabled).toBe(true));
     }
   });
@@ -436,7 +436,7 @@ describe('Execution screens on real API contract', () => {
     // Select config 7 on page 1
     await screen.findByRole('option', { name: /Selected Config v7/ });
     fireEvent.change(screen.getByLabelText('Phiên bản cấu hình'), { target: { value: '7' } });
-    expect(await screen.findByText('Duplicate / Overlap')).toBeDefined();
+    expect(await screen.findByText('Trùng lặp / Chồng lấn')).toBeDefined();
 
     // Click next page button
     fireEvent.click(screen.getByRole('button', { name: 'Trang phiên bản tiếp' }));
@@ -445,7 +445,7 @@ describe('Execution screens on real API contract', () => {
     await screen.findByRole('option', { name: /Different Config v9/ });
     expect(screen.getByText('Selected Config v7')).toBeDefined();
     expect(screen.queryByText('Different Config v9')).toBeNull();
-    expect(screen.getByText(/Intersection over Union ≥ 0.85/)).toBeDefined();
+    expect(screen.getByText(/Giao trên hợp \(IoU\) ≥ 0.85/)).toBeDefined();
     expect(screen.queryByText(/Ngưỡng tin cậy ≥ 0.9/)).toBeNull();
     // Dropdown preserves option for the selected config
     expect(screen.getByRole('option', { name: /Selected Config v7 · v7 \(đang chọn\)/ })).toBeDefined();

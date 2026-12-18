@@ -7,15 +7,17 @@ import { ModelsGuidelinesCard } from "@/components/configuration/ModelsGuideline
 import { GuidelineTaxonomyConfig } from "@/components/guidelines/GuidelineTaxonomyConfig";
 import { GuidelineRuleLookup } from "@/components/guidelines/GuidelineRuleLookup";
 import { canAccessGuidelines } from "@/lib/auth/roles";
+import { useT } from "@/lib/i18n";
 
 export default function GuidelinesPage() {
+  const t = useT();
   return <AuthGuard permissionCheck={canAccessGuidelines}
-    requiredPermissionName="Reviewer / Quality Assurance Lead / Quality Control Admin / Super Admin">
+    requiredPermissionName={t("configuration.permission.guidelines")}>
     <AppShell activeKey="configuration">
       <div className="lx-page lx-guideline-page">
         <div className="lx-head"><div className="lx-head__text">
-          <h1 className="lx-h1">Models và Guidelines</h1>
-          <p className="lx-lead">Cấu hình các mô hình dùng để kiểm tra độc lập và ánh xạ phiên bản guideline với taxonomy. Quality Control chỉ quản lý phiên bản, nội dung guideline được soạn ở nơi khác.</p>
+          <h1 className="lx-h1">{t("configuration.guidelines.title")}</h1>
+          <p className="lx-lead">{t("configuration.guidelines.lead")}</p>
         </div></div>
         <ModelsGuidelinesCard guidelineExtra={<><GuidelineTaxonomyConfig /><GuidelineRuleLookup /></>} />
       </div>

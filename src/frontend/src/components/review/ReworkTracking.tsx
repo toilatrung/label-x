@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/lib/auth/auth-context';
 import { errorMessage } from '@/lib/api/errors';
 import { rolesForDataset } from '@/lib/auth/roles';
+import { useI18n, type MessageKey } from '@/lib/i18n';
 import {
   createRework,
   getRework,
@@ -22,20 +23,20 @@ type ReworkTabKey = 'todo' | 'verify' | 'closed';
 
 const TAB_CONFIG: Array<{
   key: ReworkTabKey;
-  label: string;
-  tip: string;
+  label: MessageKey;
+  tip: MessageKey;
   statuses: ReworkStatus[];
 }> = [
-  { key: 'todo', label: 'Chờ sửa', tip: 'Mở yêu cầu trên CVAT', statuses: ['fix_pending', 'reopened'] },
-  { key: 'verify', label: 'Chờ xác minh', tip: 'Xác minh revision mới', statuses: ['recheck_pending'] },
-  { key: 'closed', label: 'Đã đóng', tip: 'Xem yêu cầu trên CVAT', statuses: ['resolved'] },
+  { key: 'todo', label: 'review.queues.rework.tab.todo', tip: 'review.queues.rework.tip.todo', statuses: ['fix_pending', 'reopened'] },
+  { key: 'verify', label: 'review.queues.rework.tab.verify', tip: 'review.queues.rework.tip.verify', statuses: ['recheck_pending'] },
+  { key: 'closed', label: 'review.queues.rework.tab.closed', tip: 'review.queues.rework.tip.closed', statuses: ['resolved'] },
 ];
 
 const SEVERITY = {
-  critical: { label: 'Nghiêm trọng', tone: 'danger' },
-  medium: { label: 'Trung bình', tone: 'warning' },
-  minor: { label: 'Nhẹ', tone: '' },
-} as const;
+  critical: { label: 'review.queues.rework.sev.critical', tone: 'danger' },
+  medium: { label: 'review.queues.rework.sev.medium', tone: 'warning' },
+  minor: { label: 'review.queues.rework.sev.minor', tone: '' },
+} as const satisfies Record<string, { label: MessageKey; tone: string }>;
 
 function countOf(counts: Record<string, number> | undefined, status: ReworkStatus) {
   return counts?.[status] ?? 0;
@@ -47,6 +48,7 @@ function makeRequestKey(): string {
 }
 
 function ReworkCreatePanel({ onCreated }: { onCreated: (id: number) => void }) {
+  const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const [issueId, setIssueId] = useState('');
   const [annotatorId, setAnnotatorId] = useState('');
@@ -71,7 +73,7 @@ function ReworkCreatePanel({ onCreated }: { onCreated: (id: number) => void }) {
   const submit = (event: React.FormEvent) => {
     event.preventDefault();
     if (!/^[1-9]\d*$/.test(issueId) || !/^[1-9]\d*$/.test(annotatorId) || !instruction.trim() || !dueAt || !cvatLink.trim()) {
-      setValidationError('Vui lòng nhập đầy đủ Issue ID, Annotator ID, hướng dẫn, hạn xử lý và liên kết CVAT.');
+      setValidationError(t('review.queues.rework.err.required'));
       return;
     }
     const body: ReworkCreateInput = {
@@ -91,27 +93,27 @@ function ReworkCreatePanel({ onCreated }: { onCreated: (id: number) => void }) {
   };
 
   return (
-    <section className="lx-card" aria-label="Tạo yêu cầu sửa">
+    <section className="lx-card" aria-label={t('review.queues.rework.create.title')}>
       <header className="lx-card__head">
-        <div><h2 className="lx-h2">Tạo yêu cầu sửa</h2><span className="lx-hint">Dành cho issue đã được xác nhận.</span></div>
+        <div><h2 className="lx-h2">{t('review.queues.rework.create.title')}</h2><span className="lx-hint">{t('review.queues.rework.create.hint')}</span></div>
         <button className="lx-btn lx-btn--sm" type="button" onClick={() => setOpen(value => !value)}>
-          {open ? 'Đóng biểu mẫu' : 'Tạo rework'}
+          {open ? t('review.queues.rework.create.close') : t('review.queues.rework.create.open')}
         </button>
       </header>
       {open && <form className="lx-card__body lx-stack" onSubmit={submit}>
         <div className="lx-grid lx-grid--3">
-          <div className="lx-field"><label className="lx-label" htmlFor="rework-issue">Issue ID *</label><input id="rework-issue" className="lx-input" inputMode="numeric" value={issueId} onChange={event => setIssueId(event.target.value)} /></div>
-          <div className="lx-field"><label className="lx-label" htmlFor="rework-annotator">Annotator User ID *</label><input id="rework-annotator" className="lx-input" inputMode="numeric" value={annotatorId} onChange={event => setAnnotatorId(event.target.value)} /></div>
-          <div className="lx-field"><label className="lx-label" htmlFor="rework-severity">Mức độ *</label><select id="rework-severity" className="lx-select" value={severity} onChange={event => setSeverity(event.target.value as ReworkCreateInput['severity'])}><option value="critical">Nghiêm trọng</option><option value="medium">Trung bình</option><option value="minor">Nhẹ</option></select></div>
+          <div className="lx-field"><label className="lx-label" htmlFor="rework-issue">{t('review.queues.rework.create.issueId')}</label><input id="rework-issue" className="lx-input" inputMode="numeric" value={issueId} onChange={event => setIssueId(event.target.value)} /></div>
+          <div className="lx-field"><label className="lx-label" htmlFor="rework-annotator">{t('review.queues.rework.create.annotatorId')}</label><input id="rework-annotator" className="lx-input" inputMode="numeric" value={annotatorId} onChange={event => setAnnotatorId(event.target.value)} /></div>
+          <div className="lx-field"><label className="lx-label" htmlFor="rework-severity">{t('review.queues.rework.create.severity')}</label><select id="rework-severity" className="lx-select" value={severity} onChange={event => setSeverity(event.target.value as ReworkCreateInput['severity'])}><option value="critical">{t('review.queues.rework.sev.critical')}</option><option value="medium">{t('review.queues.rework.sev.medium')}</option><option value="minor">{t('review.queues.rework.sev.minor')}</option></select></div>
         </div>
-        <div className="lx-field"><label className="lx-label" htmlFor="rework-instruction">Việc cần sửa *</label><textarea id="rework-instruction" className="lx-textarea" value={instruction} onChange={event => setInstruction(event.target.value)} /></div>
+        <div className="lx-field"><label className="lx-label" htmlFor="rework-instruction">{t('review.queues.rework.create.instruction')}</label><textarea id="rework-instruction" className="lx-textarea" value={instruction} onChange={event => setInstruction(event.target.value)} /></div>
         <div className="lx-grid lx-grid--2">
-          <div className="lx-field"><label className="lx-label" htmlFor="rework-due">Hạn xử lý *</label><input id="rework-due" className="lx-input" type="datetime-local" value={dueAt} onChange={event => setDueAt(event.target.value)} /></div>
-          <div className="lx-field"><label className="lx-label" htmlFor="rework-cvat">Liên kết CVAT *</label><input id="rework-cvat" className="lx-input" type="url" value={cvatLink} onChange={event => setCvatLink(event.target.value)} /></div>
+          <div className="lx-field"><label className="lx-label" htmlFor="rework-due">{t('review.queues.rework.create.due')}</label><input id="rework-due" className="lx-input" type="datetime-local" value={dueAt} onChange={event => setDueAt(event.target.value)} /></div>
+          <div className="lx-field"><label className="lx-label" htmlFor="rework-cvat">{t('review.queues.rework.create.cvat')}</label><input id="rework-cvat" className="lx-input" type="url" value={cvatLink} onChange={event => setCvatLink(event.target.value)} /></div>
         </div>
         {validationError && <div className="lx-callout" role="alert">{validationError}</div>}
         {mutation.isError && <div className="lx-callout" role="alert">{errorMessage(mutation.error)}</div>}
-        <div className="lx-actions lx-actions--end"><button className="lx-btn lx-btn--primary" type="submit" disabled={mutation.isPending}>{mutation.isPending ? 'Đang tạo…' : 'Tạo yêu cầu sửa'}</button></div>
+        <div className="lx-actions lx-actions--end"><button className="lx-btn lx-btn--primary" type="submit" disabled={mutation.isPending}>{mutation.isPending ? t('review.queues.rework.create.creating') : t('review.queues.rework.create.title')}</button></div>
       </form>}
     </section>
   );
@@ -124,6 +126,7 @@ function ReworkDetailPanel({ id, canSubmit, canVerify, onChanged, onClose }: {
   onChanged: () => void;
   onClose: () => void;
 }) {
+  const { t } = useI18n();
   const [verifyPassed, setVerifyPassed] = useState(true);
   const [verifyReason, setVerifyReason] = useState('');
   const detail = useQuery({ queryKey: ['rework-detail', id], queryFn: ({ signal }) => getRework(id, signal), retry: false });
@@ -147,32 +150,32 @@ function ReworkDetailPanel({ id, canSubmit, canVerify, onChanged, onClose }: {
   const actionError = submitMutation.error ?? verifyMutation.error;
 
   return (
-    <section className="lx-card" aria-label={`Chi tiết rework ${id}`}>
-      <header className="lx-card__head"><div><h2 className="lx-h2">Chi tiết RW-{String(id).padStart(4, '0')}</h2>{item && <span className="lx-badge lx-badge--info">{item.status}</span>}</div><button className="lx-btn lx-btn--sm" type="button" onClick={onClose}>Đóng</button></header>
-      {detail.isPending && <div className="lx-card__body lx-muted" role="status">Đang tải chi tiết…</div>}
+    <section className="lx-card" aria-label={t('review.queues.rework.detail.aria', { id })}>
+      <header className="lx-card__head"><div><h2 className="lx-h2">{t('review.queues.rework.detail.title', { code: `RW-${String(id).padStart(4, '0')}` })}</h2>{item && <span className="lx-badge lx-badge--info">{item.status}</span>}</div><button className="lx-btn lx-btn--sm" type="button" onClick={onClose}>{t('review.queues.rework.detail.close')}</button></header>
+      {detail.isPending && <div className="lx-card__body lx-muted" role="status">{t('review.queues.rework.detail.loading')}</div>}
       {detail.isError && <div className="lx-card__body lx-callout" role="alert">{errorMessage(detail.error)}</div>}
       {item && <div className="lx-card__body lx-stack">
         <dl className="lx-kv">
-          <dt>Issue</dt><dd className="lx-mono">#{item.issue_id}</dd>
-          <dt>Frame</dt><dd className="lx-mono">#{item.frame_id}</dd>
-          <dt>Revision gốc</dt><dd className="lx-mono">{item.original_revision}</dd>
-          <dt>Revision đã nộp</dt><dd className="lx-mono">{item.submitted_revision ?? '—'}</dd>
-          <dt>Trạng thái review</dt><dd>{item.review_state}</dd>
-          <dt>Số vòng</dt><dd>{item.round_count}</dd>
+          <dt>{t('review.queues.rework.kv.issue')}</dt><dd className="lx-mono">#{item.issue_id}</dd>
+          <dt>{t('review.queues.rework.kv.frame')}</dt><dd className="lx-mono">#{item.frame_id}</dd>
+          <dt>{t('review.queues.rework.kv.origRev')}</dt><dd className="lx-mono">{item.original_revision}</dd>
+          <dt>{t('review.queues.rework.kv.subRev')}</dt><dd className="lx-mono">{item.submitted_revision ?? '—'}</dd>
+          <dt>{t('review.queues.rework.kv.reviewState')}</dt><dd>{item.review_state}</dd>
+          <dt>{t('review.queues.rework.kv.rounds')}</dt><dd>{item.round_count}</dd>
         </dl>
-        {item.timeline.length > 0 && <div className="lx-scroll"><table className="lx-table"><thead><tr><th>Vòng</th><th>Revision</th><th>Run kiểm tra lại</th><th>Kết quả</th></tr></thead><tbody>{item.timeline.map(round => <tr key={round.round}><td>{round.round}</td><td className="lx-mono">{round.revision}</td><td>#{round.recheck_run_id} · {round.recheck_run_status}</td><td>{round.result_status}</td></tr>)}</tbody></table></div>}
+        {item.timeline.length > 0 && <div className="lx-scroll"><table className="lx-table"><thead><tr><th>{t('review.queues.rework.th.round')}</th><th>{t('review.queues.rework.th.revision')}</th><th>{t('review.queues.rework.th.recheck')}</th><th>{t('review.queues.rework.th.result')}</th></tr></thead><tbody>{item.timeline.map(round => <tr key={round.round}><td>{round.round}</td><td className="lx-mono">{round.revision}</td><td>#{round.recheck_run_id} · {round.recheck_run_status}</td><td>{round.result_status}</td></tr>)}</tbody></table></div>}
 
-        {item.status === 'fix_pending' && canSubmit && <section className="lx-card lx-card--inner" aria-label="Báo đã sửa">
-          <header className="lx-card__head"><h3 className="lx-h2">Báo đã sửa trên CVAT</h3><button className="lx-btn lx-btn--sm" type="button" disabled={revision.isFetching} onClick={() => void revision.refetch()}>{revision.isFetching ? 'Đang đọc…' : 'Đọc revision hiện tại'}</button></header>
+        {item.status === 'fix_pending' && canSubmit && <section className="lx-card lx-card--inner" aria-label={t('review.queues.rework.fix.aria')}>
+          <header className="lx-card__head"><h3 className="lx-h2">{t('review.queues.rework.fix.title')}</h3><button className="lx-btn lx-btn--sm" type="button" disabled={revision.isFetching} onClick={() => void revision.refetch()}>{revision.isFetching ? t('review.queues.rework.fix.reading') : t('review.queues.rework.fix.read')}</button></header>
           <div className="lx-card__body lx-stack">
             {revision.isError && <div className="lx-callout" role="alert">{errorMessage(revision.error)}</div>}
-            {revision.data && <><dl className="lx-kv"><dt>CVAT Job</dt><dd>#{revision.data.cvat_job_id}</dd><dt>Revision</dt><dd className="lx-mono">{revision.data.revision_sha256}</dd><dt>Thay đổi</dt><dd>{revision.data.unchanged ? 'Chưa thay đổi' : 'Có revision mới'}</dd></dl><button className="lx-btn lx-btn--primary" type="button" disabled={revision.data.unchanged || submitMutation.isPending} onClick={() => submitMutation.mutate(revision.data!.revision_sha256)}>{submitMutation.isPending ? 'Đang gửi…' : 'Xác nhận đã sửa'}</button></>}
+            {revision.data && <><dl className="lx-kv"><dt>{t('review.queues.rework.fix.job')}</dt><dd>#{revision.data.cvat_job_id}</dd><dt>{t('review.queues.rework.fix.revision')}</dt><dd className="lx-mono">{revision.data.revision_sha256}</dd><dt>{t('review.queues.rework.fix.changes')}</dt><dd>{revision.data.unchanged ? t('review.queues.rework.fix.unchanged') : t('review.queues.rework.fix.newRev')}</dd></dl><button className="lx-btn lx-btn--primary" type="button" disabled={revision.data.unchanged || submitMutation.isPending} onClick={() => submitMutation.mutate(revision.data!.revision_sha256)}>{submitMutation.isPending ? t('review.queues.rework.fix.sending') : t('review.queues.rework.fix.confirm')}</button></>}
           </div>
         </section>}
 
-        {item.status === 'recheck_pending' && canVerify && <form className="lx-card lx-card--inner" aria-label="Xác minh rework" onSubmit={event => { event.preventDefault(); if (!item.submitted_revision || (!verifyPassed && !verifyReason.trim())) return; verifyMutation.mutate({ passed: verifyPassed, revision: item.submitted_revision, ...(verifyReason.trim() ? { reason: verifyReason.trim() } : {}) }); }}>
-          <header className="lx-card__head"><h3 className="lx-h2">Xác minh kết quả sửa</h3></header>
-          <div className="lx-card__body lx-stack"><div className="lx-choices"><label className="lx-choice"><input type="radio" name="verify-result" checked={verifyPassed} onChange={() => setVerifyPassed(true)} /><span>Đạt</span></label><label className="lx-choice"><input type="radio" name="verify-result" checked={!verifyPassed} onChange={() => setVerifyPassed(false)} /><span>Chưa đạt</span></label></div><div className="lx-field"><label className="lx-label" htmlFor={`verify-reason-${id}`}>Lý do {!verifyPassed && '*'}</label><textarea id={`verify-reason-${id}`} className="lx-textarea" value={verifyReason} onChange={event => setVerifyReason(event.target.value)} required={!verifyPassed} /></div><button className="lx-btn lx-btn--primary" type="submit" disabled={!item.submitted_revision || verifyMutation.isPending}>{verifyMutation.isPending ? 'Đang xác minh…' : 'Lưu xác minh'}</button></div>
+        {item.status === 'recheck_pending' && canVerify && <form className="lx-card lx-card--inner" aria-label={t('review.queues.rework.verify.aria')} onSubmit={event => { event.preventDefault(); if (!item.submitted_revision || (!verifyPassed && !verifyReason.trim())) return; verifyMutation.mutate({ passed: verifyPassed, revision: item.submitted_revision, ...(verifyReason.trim() ? { reason: verifyReason.trim() } : {}) }); }}>
+          <header className="lx-card__head"><h3 className="lx-h2">{t('review.queues.rework.verify.title')}</h3></header>
+          <div className="lx-card__body lx-stack"><div className="lx-choices"><label className="lx-choice"><input type="radio" name="verify-result" checked={verifyPassed} onChange={() => setVerifyPassed(true)} /><span>{t('review.queues.rework.verify.pass')}</span></label><label className="lx-choice"><input type="radio" name="verify-result" checked={!verifyPassed} onChange={() => setVerifyPassed(false)} /><span>{t('review.queues.rework.verify.fail')}</span></label></div><div className="lx-field"><label className="lx-label" htmlFor={`verify-reason-${id}`}>{t('review.queues.rework.verify.reason')} {!verifyPassed && '*'}</label><textarea id={`verify-reason-${id}`} className="lx-textarea" value={verifyReason} onChange={event => setVerifyReason(event.target.value)} required={!verifyPassed} /></div><button className="lx-btn lx-btn--primary" type="submit" disabled={!item.submitted_revision || verifyMutation.isPending}>{verifyMutation.isPending ? t('review.queues.rework.verify.saving') : t('review.queues.rework.verify.save')}</button></div>
         </form>}
         {actionError && <div className="lx-callout" role="alert">{errorMessage(actionError)}</div>}
       </div>}
@@ -182,6 +185,7 @@ function ReworkDetailPanel({ id, canSubmit, canVerify, onChanged, onClose }: {
 
 /** Bước 3 của Review Center theo ReworkTracking.dc.html, dùng GET /api/rework/. */
 export function ReworkTracking() {
+  const { t, formatNumber, formatDate } = useI18n();
   const { datasetId, session } = useAuth();
   const queryClient = useQueryClient();
   const [tab, setTab] = useState<ReworkTabKey>('todo');
@@ -216,36 +220,36 @@ export function ReworkTracking() {
     <>
       {canCreate && <ReworkCreatePanel onCreated={(id) => { setSelectedId(id); refresh(); }} />}
       <div className="lx-grid lx-grid--4">
-        <div className="lx-metric"><span className="lx-metric__k">Tổng yêu cầu sửa</span><span className="lx-metric__v">{total.toLocaleString('vi-VN')}</span><span className="lx-metric__n">Trong phạm vi Dataset đang chọn</span></div>
-        <div className="lx-metric"><span className="lx-metric__k">Chờ sửa</span><span className="lx-metric__v">{todoCount}</span><span className="lx-metric__n">Annotator chưa nộp lại</span></div>
-        <div className="lx-metric"><span className="lx-metric__k">Chờ xác minh</span><span className="lx-metric__v">{verifyCount}</span><span className="lx-metric__n">Reviewer cần kiểm tra revision mới</span></div>
-        <div className="lx-metric"><span className="lx-metric__k">Hoàn thành</span><span className="lx-metric__v">{closedRate.toFixed(1)}%</span>
-          <div className="lx-progress" role="img" aria-label={`Hoàn thành ${Math.round(closedRate)}%`}><i style={{ width: `${closedRate}%` }} /></div>
-          <span className="lx-metric__n">{closedCount} / {total} yêu cầu đã đóng</span></div>
+        <div className="lx-metric"><span className="lx-metric__k">{t('review.queues.rework.metric.total')}</span><span className="lx-metric__v">{formatNumber(total)}</span><span className="lx-metric__n">{t('review.queues.rework.metric.totalNote')}</span></div>
+        <div className="lx-metric"><span className="lx-metric__k">{t('review.queues.rework.tab.todo')}</span><span className="lx-metric__v">{todoCount}</span><span className="lx-metric__n">{t('review.queues.rework.metric.todoNote')}</span></div>
+        <div className="lx-metric"><span className="lx-metric__k">{t('review.queues.rework.tab.verify')}</span><span className="lx-metric__v">{verifyCount}</span><span className="lx-metric__n">{t('review.queues.rework.metric.verifyNote')}</span></div>
+        <div className="lx-metric"><span className="lx-metric__k">{t('review.queues.rework.metric.done')}</span><span className="lx-metric__v">{closedRate.toFixed(1)}%</span>
+          <div className="lx-progress" role="img" aria-label={t('review.queues.rework.metric.doneAria', { pct: Math.round(closedRate) })}><i style={{ width: `${closedRate}%` }} /></div>
+          <span className="lx-metric__n">{t('review.queues.rework.metric.doneNote', { closed: closedCount, total })}</span></div>
       </div>
-      <section className="lx-card" aria-label="Yêu cầu sửa">
-        <div className="lx-tabs lx-tabs--inset" role="tablist" aria-label="Trạng thái yêu cầu sửa">
+      <section className="lx-card" aria-label={t('review.queues.rework.section.aria')}>
+        <div className="lx-tabs lx-tabs--inset" role="tablist" aria-label={t('review.queues.rework.tabs.aria')}>
           {TAB_CONFIG.map(item => (
             <button key={item.key} type="button" role="tab" aria-selected={tab === item.key}
               className={`lx-tab${tab === item.key ? ' is-active' : ''}`} onClick={() => setTab(item.key)}>
-              {item.label}<span className="lx-count">{tabCount(item.key)}</span>
+              {t(item.label)}<span className="lx-count">{tabCount(item.key)}</span>
             </button>
           ))}
         </div>
-        {!datasetId && <div className="lx-card__body lx-muted">Vui lòng chọn Dataset để xem yêu cầu sửa.</div>}
-        {query.isPending && datasetId && <div className="lx-card__body lx-muted" role="status">Đang tải yêu cầu sửa…</div>}
+        {!datasetId && <div className="lx-card__body lx-muted">{t('review.queues.rework.needDataset')}</div>}
+        {query.isPending && datasetId && <div className="lx-card__body lx-muted" role="status">{t('review.queues.rework.loading')}</div>}
         {query.isError && (
           <div className="lx-card__body">
             <div className="lx-callout" role="alert">
-              <div className="lx-callout__text"><strong>Không tải được yêu cầu sửa.</strong><div>{errorMessage(query.error)}</div></div>
-              <button type="button" className="lx-btn lx-btn--sm" onClick={() => query.refetch()}>Thử lại</button>
+              <div className="lx-callout__text"><strong>{t('review.queues.rework.loadError')}</strong><div>{errorMessage(query.error)}</div></div>
+              <button type="button" className="lx-btn lx-btn--sm" onClick={() => query.refetch()}>{t('review.queues.retry')}</button>
             </div>
           </div>
         )}
         {query.isSuccess && (
           <div className="lx-scroll">
             <table className="lx-table lx-table--min-900">
-              <thead><tr><th>Mã yêu cầu</th><th>Issue</th><th>Frame · Object</th><th>Việc cần sửa</th><th>Annotator</th><th>Hạn</th><th>Mức độ</th><th></th></tr></thead>
+              <thead><tr><th>{t('review.queues.rework.th.code')}</th><th>{t('review.queues.rework.th.issue')}</th><th>{t('review.queues.rework.th.frameObj')}</th><th>{t('review.queues.rework.th.task')}</th><th>{t('review.queues.rework.th.annotator')}</th><th>{t('review.queues.rework.th.due')}</th><th>{t('review.queues.rework.th.severity')}</th><th></th></tr></thead>
               <tbody>
                 {query.data.rows.map((item: ReworkItem) => {
                   const severity = SEVERITY[item.severity];
@@ -253,21 +257,21 @@ export function ReworkTracking() {
                     <tr key={item.id}>
                       <td className="lx-mono">RW-{String(item.id).padStart(4, '0')}</td>
                       <td className="lx-mono">QC-{String(item.issue_id).padStart(5, '0')}</td>
-                      <td className="lx-muted">Frame {String(item.frame_id).padStart(5, '0')} · —</td>
+                      <td className="lx-muted">{t('review.queues.rework.row.frame', { n: String(item.frame_id).padStart(5, '0') })}</td>
                       <td>{item.instruction}</td>
-                      <td className="lx-muted">User #{item.annotator_user_id}</td>
-                      <td className="lx-muted">{item.due_at.slice(0, 10)}</td>
-                      <td><span className={`lx-badge${severity.tone ? ` lx-badge--${severity.tone}` : ''}`}>{severity.label}</span></td>
+                      <td className="lx-muted">{t('review.queues.rework.row.user', { id: item.annotator_user_id })}</td>
+                      <td className="lx-muted">{formatDate(item.due_at)}</td>
+                      <td><span className={`lx-badge${severity.tone ? ` lx-badge--${severity.tone}` : ''}`}>{t(severity.label)}</span></td>
                       <td className="r">
-                        <button className="lx-btn lx-btn--sm" type="button" onClick={() => setSelectedId(item.id)}>Chi tiết</button>{' '}
-                        <a className="lx-iconbtn" href={item.cvat_deep_link} target="_blank" rel="noopener noreferrer" data-tip={current.tip} aria-label={current.tip}>
+                        <button className="lx-btn lx-btn--sm" type="button" onClick={() => setSelectedId(item.id)}>{t('review.queues.rework.row.detail')}</button>{' '}
+                        <a className="lx-iconbtn" href={item.cvat_deep_link} target="_blank" rel="noopener noreferrer" data-tip={t(current.tip)} aria-label={t(current.tip)}>
                           <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4" /></svg>
                         </a>
                       </td>
                     </tr>
                   );
                 })}
-                {query.data.rows.length === 0 && <tr><td colSpan={8} className="lx-muted">Chưa có yêu cầu sửa ở trạng thái này.</td></tr>}
+                {query.data.rows.length === 0 && <tr><td colSpan={8} className="lx-muted">{t('review.queues.rework.empty')}</td></tr>}
               </tbody>
             </table>
           </div>

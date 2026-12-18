@@ -1,5 +1,6 @@
 import { apiClient, ApiRequestError } from '@/lib/api/client';
 import type { components } from '@/lib/api/contract';
+import { currentLocale, translateFor, type Locale } from '@/lib/i18n';
 
 export type Dataset = components['schemas']['Dataset'];
 export type DatasetPage = components['schemas']['PaginatedDatasetList'];
@@ -87,6 +88,6 @@ export function safeCvatUrl(value?: string | null): string | null {
   } catch { return null; }
 }
 
-export function snapshotStatus(value: Snapshot['status']): string {
-  return { pending: 'Đang chờ', exporting: 'Đang xuất', locked: 'Đã khóa', failed: 'Thất bại' }[value];
+export function snapshotStatus(value: Snapshot['status'], locale: Locale = currentLocale()): string {
+  return translateFor(locale, `analysis.snapshot.status.${value}`);
 }

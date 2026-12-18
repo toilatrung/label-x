@@ -7,17 +7,18 @@ import { errorMessage } from "@/lib/api/errors";
 import type { components, operations } from "@/lib/api/contract";
 import { canAccessGuidelines } from "@/lib/auth/roles";
 import { useAuth } from "@/lib/auth/auth-context";
+import { useI18n, type MessageKey } from "@/lib/i18n";
 
 type GuidelineRule = components["schemas"]["GuidelineRule"];
 type PaginatedGuidelineRuleList = components["schemas"]["PaginatedGuidelineRuleList"];
 type IssueFamily = components["schemas"]["IssueFamily"];
 type RulesQuery = NonNullable<operations["guidelines_rules_list"]["parameters"]["query"]>;
 
-const FAMILY_OPTIONS: { value: IssueFamily; label: string }[] = [
-  { value: "E1", label: "E1 · Thiếu box" },
-  { value: "E2", label: "E2 · Sai lớp" },
-  { value: "E3", label: "E3 · Trùng box" },
-  { value: "structural", label: "Cảnh báo cấu trúc" },
+const FAMILY_OPTIONS: { value: IssueFamily; label: MessageKey }[] = [
+  { value: "E1", label: "configuration.lookup.family.E1" },
+  { value: "E2", label: "configuration.lookup.family.E2" },
+  { value: "E3", label: "configuration.lookup.family.E3" },
+  { value: "structural", label: "configuration.lookup.family.structural" },
 ];
 
 export interface GuidelineRuleFilters {
@@ -79,6 +80,7 @@ export function GuidelineRuleLookup({ initialFilters, compact = false }: Guideli
 }
 
 function RuleLookupPanel({ initial, compact }: { initial: GuidelineRuleFilters; compact: boolean }) {
+  const { t, formatNumber } = useI18n();
   const { session, hasPermission } = useAuth();
   const allowed = hasPermission(canAccessGuidelines);
   const id = useId();
@@ -115,11 +117,11 @@ function RuleLookupPanel({ initial, compact }: { initial: GuidelineRuleFilters; 
   const versions = [...new Set(rules.map((rule) => rule.guideline_version))];
   const nextCursor = cursorFrom(rulesQuery.data?.next);
   const failure = rulesQuery.isError
-    ? { title: "Không tải được guideline", body: errorMessage(rulesQuery.error) }
+    ? { title: t("configuration.lookup.loadFailed"), body: errorMessage(rulesQuery.error) }
     : null;
   const hasFilter = Boolean(filters.ruleId || filters.version || filters.family || filters.className);
 
-  if (!allowed) return <div className="lx-callout" role="alert">Bạn không có quyền tra cứu guideline.</div>;
+  if (!allowed) return <div className="lx-callout" role="alert">{t("configuration.lookup.noPermission")}</div>;
 
   return (
     <div className={`lx-rule-lookup${compact ? " lx-rule-lookup--compact" : ""}`}>
@@ -132,9 +134,9 @@ function RuleLookupPanel({ initial, compact }: { initial: GuidelineRuleFilters; 
         </div>
       )}
 
-      <section className="lx-card" aria-busy={rulesQuery.isFetching} aria-label="Danh sách rule guideline">
+      <section className="lx-card" aria-busy={rulesQuery.isFetching} aria-label={t("configuration.lookup.listAria")}>
         <header className="lx-card__head">
-          <span className="lx-cell__main">Rule guideline</span>
+          <span className="lx-cell__main">{t("configuration.lookup.title")}</span>
           <span className="lx-subtle">
             Guideline version:{" "}
             <span className="lx-mono" data-testid="guideline-version">
@@ -147,10 +149,10 @@ function RuleLookupPanel({ initial, compact }: { initial: GuidelineRuleFilters; 
           <div className="lx-field">
             <label className="lx-label" htmlFor={`${id}-rule`}>Rule ID</label>
             <input id={`${id}-rule`} className="lx-input lx-mono" value={draft.ruleId}
-              onChange={event => setDraft({ ...draft, ruleId: event.target.value })} placeholder="Ví dụ: VEH-03" />
+              onChange={event => setDraft({ ...draft, ruleId: event.target.value })} placeholder={t("configuration.lookup.ruleIdPlaceholder")} />
           </div>
           <div className="lx-field">
-            <label className="lx-label" htmlFor={`${id}-family`}>Nhóm lỗi</label>
+            <label className="lx-label" htmlFor={`${id}-family`}>{t("configuration.lookup.errorGroup")}</label>
             <select
               id={`${id}-family`}
               disabled={Boolean(draft.ruleId.trim())}
@@ -158,60 +160,60 @@ function RuleLookupPanel({ initial, compact }: { initial: GuidelineRuleFilters; 
               value={draft.family}
               onChange={(event) => setDraft({ ...draft, family: event.target.value as GuidelineRuleFilters["family"] })}
             >
-              <option value="">Tất cả nhóm lỗi</option>
+              <option value="">{t("configuration.lookup.allGroups")}</option>
               {FAMILY_OPTIONS.map((option) => (
-                <option key={option.value} value={option.value}>{option.label}</option>
+                <option key={option.value} value={option.value}>{t(option.label)}</option>
               ))}
             </select>
           </div>
           <div className="lx-field">
-            <label className="lx-label" htmlFor={`${id}-class`}>Tên lớp</label>
+            <label className="lx-label" htmlFor={`${id}-class`}>{t("configuration.lookup.className")}</label>
             <input
               id={`${id}-class`}
               disabled={Boolean(draft.ruleId.trim())}
               className="lx-input"
               value={draft.className}
               onChange={(event) => setDraft({ ...draft, className: event.target.value })}
-              placeholder="Ví dụ: car"
+              placeholder={t("configuration.lookup.classPlaceholder")}
             />
           </div>
           <div className="lx-field">
-            <label className="lx-label" htmlFor={`${id}-version`}>Guideline version</label>
+            <label className="lx-label" htmlFor={`${id}-version`}>{t('common.term.guidelineVersion')}</label>
             <input
               id={`${id}-version`}
               className="lx-input"
               value={draft.version}
               onChange={(event) => setDraft({ ...draft, version: event.target.value })}
-              placeholder="Bản mới nhất"
+              placeholder={t("configuration.lookup.latest")}
             />
           </div>
           <div className="lx-guideline-filters__actions">
-            <button type="submit" className="lx-btn lx-btn--primary">Lọc</button>
+            <button type="submit" className="lx-btn lx-btn--primary">{t("configuration.lookup.filter")}</button>
             {hasFilter && (
-              <button type="button" className="lx-btn" onClick={onReset}>Xoá bộ lọc</button>
+              <button type="button" className="lx-btn" onClick={onReset}>{t("configuration.lookup.clear")}</button>
             )}
           </div>
         </form>
-        {draft.ruleId.trim() && <p className="lx-hint lx-rule-lookup__note">Tra chính xác Rule ID và version; nhóm lỗi và lớp không áp dụng trong chế độ này.</p>}
+        {draft.ruleId.trim() && <p className="lx-hint lx-rule-lookup__note">{t("configuration.lookup.exactNote")}</p>}
 
         <div className="lx-scroll">
           <table className="lx-table lx-guideline-table-rules">
             <thead>
               <tr>
                 <th className="lx-guideline-col-id">Rule ID</th>
-                <th className="lx-guideline-col-section">Mục</th>
-                <th>Nội dung</th>
+                <th className="lx-guideline-col-section">{t("configuration.lookup.col.section")}</th>
+                <th>{t("configuration.lookup.col.content")}</th>
               </tr>
             </thead>
             <tbody>
               {rulesQuery.isPending ? (
-                <tr><td colSpan={3} className="c lx-subtle lx-guideline-empty">Đang tải…</td></tr>
+                <tr><td colSpan={3} className="c lx-subtle lx-guideline-empty">{t("configuration.loading")}</td></tr>
               ) : failure ? (
                 <tr><td colSpan={3} className="c lx-subtle lx-guideline-empty">{failure.title}.</td></tr>
               ) : rules.length === 0 ? (
                 <tr>
                   <td colSpan={3} className="c lx-subtle lx-guideline-empty">
-                    {hasFilter ? "Không có rule nào khớp bộ lọc." : "Chưa có guideline nào được nạp."}
+                    {hasFilter ? t("configuration.lookup.noMatch") : t("configuration.lookup.noneLoaded")}
                   </td>
                 </tr>
               ) : (
@@ -229,17 +231,16 @@ function RuleLookupPanel({ initial, compact }: { initial: GuidelineRuleFilters; 
 
         <footer className="lx-card__foot">
           <span>
-            Trang {(pageIndex + 1).toLocaleString("en-US")} · {rules.length.toLocaleString("en-US")} rule trên trang
-            này. Guideline chỉ đọc.
+            {t("configuration.lookup.pageInfo", { page: formatNumber(pageIndex + 1), count: formatNumber(rules.length) })}
           </span>
-          <nav className="lx-pager" aria-label="Phân trang rule">
+          <nav className="lx-pager" aria-label={t("configuration.lookup.pager")}>
             <button
               type="button"
               className="lx-btn lx-btn--sm"
               disabled={pageIndex === 0 || rulesQuery.isFetching}
               onClick={() => setCursors(cursors.slice(0, -1))}
             >
-              Trang trước
+              {t("configuration.rules.prev")}
             </button>
             <button
               type="button"
@@ -247,7 +248,7 @@ function RuleLookupPanel({ initial, compact }: { initial: GuidelineRuleFilters; 
               disabled={!nextCursor || rulesQuery.isFetching || rulesQuery.isError}
               onClick={() => nextCursor && setCursors([...cursors, nextCursor])}
             >
-              Trang sau
+              {t("configuration.rules.next")}
             </button>
           </nav>
         </footer>

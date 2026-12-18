@@ -31,7 +31,7 @@ describe('GuidelineRuleLookup reusable API component', () => {
     const { calls } = await setup('reviewer');
     await screen.findByText('Hướng dẫn VEH-03');
     fireEvent.change(screen.getByLabelText('Rule ID'), { target: { value: ' VEH-02 ' } });
-    fireEvent.change(screen.getByLabelText('Guideline version'), { target: { value: ' bdd-v1.1 ' } });
+    fireEvent.change(screen.getByLabelText('Phiên bản Guideline'), { target: { value: ' bdd-v1.1 ' } });
     expect((screen.getByLabelText('Nhóm lỗi') as HTMLSelectElement).disabled).toBe(true);
     fireEvent.click(screen.getByRole('button', { name: 'Lọc' }));
     await screen.findByText('Hướng dẫn VEH-02');

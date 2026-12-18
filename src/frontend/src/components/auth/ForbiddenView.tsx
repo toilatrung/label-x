@@ -3,7 +3,8 @@
 import React from 'react';
 import Link from 'next/link';
 import { useAuth } from '@/lib/auth/auth-context';
-import { ROLE_LABELS } from '@/lib/auth/roles';
+import { useRoleLabel } from '@/lib/auth/useRoleLabel';
+import { useT } from '@/lib/i18n';
 import type { ApiError } from '@/types/auth';
 
 interface ForbiddenViewProps {
@@ -14,7 +15,8 @@ interface ForbiddenViewProps {
 
 export function ForbiddenView({ requiredPermission, reason, errorCode = 'FORBIDDEN' }: ForbiddenViewProps) {
   const { user } = useAuth();
-  const roleName = user?.role ? ROLE_LABELS[user.role] : 'Chưa có quyền trong phạm vi này';
+  const t = useT();
+  const roleName = useRoleLabel()(user?.role);
 
   return (
     <div style={{ maxWidth: '640px', margin: '48px auto', padding: '0 var(--space-4)' }}>
@@ -28,33 +30,33 @@ export function ForbiddenView({ requiredPermission, reason, errorCode = 'FORBIDD
         </div>
 
         <h1 style={{ fontSize: '20px', fontWeight: 600, margin: '0 0 var(--space-2)' }}>
-          403 - Quyền truy cập bị từ chối
+          {t('auth.forbidden.title')}
         </h1>
 
         <p style={{ color: 'var(--ink-muted)', fontSize: '14px', lineHeight: 1.5, margin: '0 0 var(--space-4)' }}>
-          {reason || 'Bạn không có đủ quyền để truy cập trang này.'}
+          {reason || t('auth.forbidden.defaultReason')}
         </p>
 
         <div style={{ background: 'var(--surface-sunken)', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', padding: 'var(--space-3)', margin: '0 0 var(--space-6)', textAlign: 'left', fontSize: '13px' }}>
           <div style={{ marginBottom: '4px' }}>
-            <span style={{ color: 'var(--ink-subtle)' }}>Vai trò hiện tại: </span>
+            <span style={{ color: 'var(--ink-subtle)' }}>{t('auth.forbidden.currentRole')}</span>
             <strong>{roleName}</strong>
           </div>
           {requiredPermission && (
             <div>
-              <span style={{ color: 'var(--ink-subtle)' }}>Yêu cầu: </span>
+              <span style={{ color: 'var(--ink-subtle)' }}>{t('auth.forbidden.required')}</span>
               <code>{requiredPermission}</code>
             </div>
           )}
           <div style={{ marginTop: '4px' }}>
-            <span style={{ color: 'var(--ink-subtle)' }}>Mã lỗi: </span>
+            <span style={{ color: 'var(--ink-subtle)' }}>{t('auth.forbidden.errorCode')}</span>
             <span className="lx-mono">{errorCode}</span>
           </div>
         </div>
 
         <div style={{ display: 'flex', gap: 'var(--space-3)', justifyContent: 'center' }}>
           <Link href="/" className="lx-btn lx-btn--primary">
-            Quay về Trang chủ
+            {t('auth.forbidden.backHome')}
           </Link>
         </div>
       </div>

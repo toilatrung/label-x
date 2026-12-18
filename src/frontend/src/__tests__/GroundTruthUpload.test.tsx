@@ -43,8 +43,8 @@ describe('temporary Ground Truth upload', () => {
     const set = vi.spyOn(FormData.prototype, 'set');
     const calls = setup();
     await screen.findByText('Chưa upload Ground Truth cho Dataset này.');
-    fireEvent.change(screen.getByLabelText('Upload Ground Truth'), { target: { files: [new File(['{"frames":[]}'], 'truth.json', { type: 'application/json' })] } });
-    fireEvent.click(screen.getByRole('button', { name: 'Upload Ground Truth' }));
+    fireEvent.change(screen.getByLabelText('Tải lên Ground Truth'), { target: { files: [new File(['{"frames":[]}'], 'truth.json', { type: 'application/json' })] } });
+    fireEvent.click(screen.getByRole('button', { name: 'Tải lên Ground Truth' }));
     await screen.findByText('Chờ QA Lead khác người upload duyệt Ground Truth.');
     const post = calls.find((r) => r.method === 'POST' && r.url.endsWith('/api/ground-truth/'))!;
     const form = await post.clone().formData();
@@ -88,8 +88,8 @@ describe('temporary Ground Truth upload', () => {
   it('keeps a validation failure visible without claiming success', async () => {
     setup(null, 2, true);
     await screen.findByText('Chưa upload Ground Truth cho Dataset này.');
-    fireEvent.change(screen.getByLabelText('Upload Ground Truth'), { target: { files: [new File(['{}'], 'bad.json')] } });
-    fireEvent.click(screen.getByRole('button', { name: 'Upload Ground Truth' }));
+    fireEvent.change(screen.getByLabelText('Tải lên Ground Truth'), { target: { files: [new File(['{}'], 'bad.json')] } });
+    fireEvent.click(screen.getByRole('button', { name: 'Tải lên Ground Truth' }));
     expect(await screen.findByRole('alert')).toHaveProperty('textContent', 'Frame không thuộc Snapshot.');
     expect(screen.getByText(/Đang upload cho Snapshot #4/)).toBeDefined();
     expect(screen.queryByText('Ground Truth đã duyệt, sẵn sàng chạy.')).toBeNull();
@@ -98,8 +98,8 @@ describe('temporary Ground Truth upload', () => {
   it('keeps server failures sanitized instead of showing raw validation diagnostics', async () => {
     setup(null, 2, true, 500);
     await screen.findByText('Chưa upload Ground Truth cho Dataset này.');
-    fireEvent.change(screen.getByLabelText('Upload Ground Truth'), { target: { files: [new File(['{}'], 'truth.json')] } });
-    fireEvent.click(screen.getByRole('button', { name: 'Upload Ground Truth' }));
+    fireEvent.change(screen.getByLabelText('Tải lên Ground Truth'), { target: { files: [new File(['{}'], 'truth.json')] } });
+    fireEvent.click(screen.getByRole('button', { name: 'Tải lên Ground Truth' }));
     expect(await screen.findByRole('alert')).toHaveProperty('textContent', 'Máy chủ gặp lỗi. Vui lòng thử lại sau.');
     expect(screen.queryByText('Frame không thuộc Snapshot.')).toBeNull();
   });
