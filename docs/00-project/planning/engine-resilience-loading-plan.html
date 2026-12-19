@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plan for engine resilience and loading progress with motion — LabelX</title>
+<meta name="labelx:id" content="engine-resilience-loading-plan">
+<meta name="labelx:title" content="Plan for engine resilience and loading progress with motion">
+<meta name="labelx:type" content="reference">
+<meta name="labelx:domain" content="project">
+<meta name="labelx:module" content="repository">
+<meta name="labelx:tags" content="[engine, resilience, loading, plan]">
+<meta name="labelx:priority" content="2">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+ onload="renderMathInElement(document.querySelector('article'),{delimiters:[{left:'$$',right:'$$',display:true},{left:'$',right:'$',display:false}],ignoredTags:['script','noscript','style','textarea','pre','code'],throwOnError:false})"></script>
+<script type="module">import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+mermaid.initialize({startOnLoad:true,securityLevel:"strict",theme:"neutral"});</script>
+<style>
+:root{--canvas:#f6f7f9;--surface:#fff;--sunken:#f3f4f6;--selected:#eef1f5;--border:#e3e6ea;
+--ink:#1a1d23;--muted:#4b5262;--subtle:#6b7280;--primary:#1f2933;--brand:#d1202d;--info:#1d5ea8;
+--warn:#8a5300;--warn-soft:#fdf2d8;--neutral-soft:#eceef2;
+--font:Inter,"Segoe UI",system-ui,-apple-system,sans-serif;--mono:"JetBrains Mono",ui-monospace,Consolas,monospace}
+*{box-sizing:border-box}body{margin:0;background:var(--canvas);color:var(--ink);font:15px/1.6 var(--font)}
+.top{position:sticky;top:0;z-index:5;height:48px;background:var(--primary);color:#fff;display:flex;align-items:center;
+gap:14px;padding:0 24px;font-size:13px}.logo{font-weight:800;font-size:17px}.logo b{color:var(--brand)}
+.top a{color:#cfd4dc;text-decoration:none}.top a:hover{color:#fff}.top .sp{flex:1}
+main{max-width:1100px;margin:24px auto;padding:0 24px 64px}
+article{background:var(--surface);border:1px solid var(--border);padding:8px 32px 28px}
+.meta{display:grid;grid-template-columns:120px 1fr;gap:2px 12px;font-size:12.5px;color:var(--subtle);
+border:1px solid var(--border);background:var(--sunken);padding:8px 12px;margin:16px 0}
+.meta b{color:var(--muted);font-weight:600}
+h1{font-size:24px;line-height:1.25;margin:20px 0 12px}h2{font-size:19px;margin:28px 0 8px;padding-bottom:6px;
+border-bottom:1px solid var(--border)}h3{font-size:16px;margin:22px 0 6px}h4{font-size:15px}
+a{color:var(--info)}code{font-family:var(--mono);font-size:.86em;background:var(--sunken);padding:1px 4px}
+pre{background:var(--sunken);border:1px solid var(--border);padding:10px 12px;overflow:auto}pre code{background:none;padding:0}
+table{border-collapse:collapse;width:100%;font-size:13.5px;margin:12px 0;display:block;overflow-x:auto}
+th{background:var(--sunken);text-align:left;font-size:12px;text-transform:uppercase;color:var(--subtle);font-weight:600}
+th,td{border:1px solid var(--border);padding:6px 8px;vertical-align:top}
+blockquote{margin:12px 0;padding:8px 14px;border-left:3px solid var(--warn);background:var(--warn-soft)}
+pre.mermaid{background:var(--surface);text-align:center;border:1px solid var(--border)}
+.toc{font-size:13px;border:1px solid var(--border);padding:8px 14px;margin:12px 0}
+.toc ul{margin:2px 0;padding-left:18px}
+ul.dir{columns:2;font-size:14px}
+@media print{.top{display:none}article{border:0}}
+</style></head>
+<body><header class="top"><span class="logo">Label<b>X</b></span><span>docs / 00-project / planning / engine-resilience-loading-plan</span><span class="sp"></span></header>
+<main><article>
+<div class="meta"><b>id</b><span>engine-resilience-loading-plan</span><b>title</b><span>Plan for engine resilience and loading progress with motion</span><b>type</b><span>reference</span><b>domain</b><span>project</span><b>module</b><span>repository</span><b>tags</b><span>[engine, resilience, loading, plan]</span><b>priority</b><span>2</span></div>
+<h1 id="engine-resilience-loading-plan">Plan for engine resilience and loading progress with motion</h1>
+<p>Date: 2026-10-15. Status: implemented in a separate worktree; see the behavior and rollout guide at <code>docs/07-development/engine-resilience.md</code>.</p>
+<ul>
+<li>Source repo: <code>/mnt/h/label-x</code>; local <code>develop</code> base at <code>fdd195a</code>.</li>
+<li>Worktree: <code>/tmp/labelx-engine-resilience-loading</code>.</li>
+<li>Branch: <code>plan/engine-resilience-loading</code>.</li>
+<li>The cookie fix lives in a separate checkout/branch; this plan does not merge that fix.</li>
+<li>The plan was carried out following the user's subsequent request. The fix is in a separate worktree; no runtime rollout or retry of existing runs has happened yet.</li>
+</ul>
+<h2 id="1-muc-tieu-va-bang-chung">1. Goals and evidence</h2>
+<p>Run 11 showed GPU <code>/health</code> returning 200 while <code>/infer</code> alternated between 503 and 200. After several retries, the detector completed 588/588 frames. The VLM via ShopAIKey had 503 alternating with 200; one candidate exhausted its 3 attempts, and fail-fast marked all the remaining work as failed. Result at inspection time: 6/163 candidates completed, 157 failed, 11 provider calls in total.</p>
+<p>Diagnostic limit: the server log did not store the error code in the GPU response body. The worker has two 503 branches (<code>worker_busy</code>, <code>inference_unavailable</code>), so it cannot yet be concluded that all 503s were busy or out of VRAM. The detector retries seen in the log are not enough to conclude they were automatic: the current code in <code>dispatch.py</code> skips retry when <code>ORCHESTRATION_FAIL_FAST</code> is on, while the run has a user-requested retry path.</p>
+<p>Implementation goals:</p>
+<ol>
+<li>Orchestration matches GPU capacity; transient errors are waited on or retried within bounds.</li>
+<li>One failed VLM candidate must not lose valid results or wrongly mark candidates that were never called.</li>
+<li>A run always has a clear way to end; no infinite retry or hanging in running.</li>
+<li>Loading bars for running operations show motion and truthful, updating information; error/waiting states are not masked by animation.</li>
+</ol>
+<h2 id="2-nguyen-tac-thiet-ke">2. Design principles</h2>
+<ul>
+<li>Keep existing committed results, unique keys, idempotency, leases, and fencing.</li>
+<li>Only a valid lease owner may write results; cancel or an expired deadline still blocks late results.</li>
+<li>One candidate's failure must not invalidate other still-valid running results.</li>
+<li>Count success, real failure, unprocessed, waiting-for-retry, and cancelled separately; waiting must not be counted as passing.</li>
+<li>Provider send counts and budget must be durable in the DB, even if a worker dies or a message is redelivered.</li>
+<li>Do not switch endpoint/model/provider automatically: each run keeps using its pinned configuration.</li>
+<li>Do not log secrets, Authorization headers, images/crops, prompts, or signed URLs.</li>
+</ul>
+<h2 id="3-cac-goi-cong-viec-theo-thu-tu-trien-khai">3. Work packages in implementation order</h2>
+<h3 id="p1-chuan-hoa-loi-va-hop-dong-trang-thai">P1 — Normalize errors and the status contract</h3>
+<p>Main files: <code>runs/gpu_worker.py</code>, <code>engines/worker_adapter/client.py</code>, <code>vlm/client.py</code>, <code>vlm/runner.py</code>, <code>orchestration/models.py</code>, <code>runs/serializers.py</code>, <code>docs/04-api/openapi.yaml</code>.</p>
+<ul>
+<li>Keep the inspected GPU error code through an allowlist: busy, inference unavailable, auth, timeout, transport, invalid response; keep the HTTP status and retryability.</li>
+<li>The VLM distinguishes 429/503/timeout, credential/quota, and parse errors. Do not blindly retry configuration, auth, or fixed-payload errors.</li>
+<li>Logs carry run ID, engine, unit/shard ID, attempt, duration, a safe error code, and the retry schedule.</li>
+<li>Define the schema for operational state: phase, last activity, next retry, deadline, actual attempts, error code, and counters. Use an additive migration if needed; do not rewrite old evidence.</li>
+<li>API additions are backward-compatible fields; the old frontend can still read them. Distinguish the time the client successfully fetched data from the time the engine was actually active.</li>
+<li>Work left unprocessed after stopping because of the provider needs its own reason; do not tag it <code>provider_error</code> as if it had been called and failed.</li>
+</ul>
+<p>Acceptance: reproducing 503 busy and 503 inference yields two distinct codes; VLM errors carry provenance; old run data is still readable and contains no secrets.</p>
+<h3 id="p2-hang-oi-va-retry-detector-theo-gpu-worker">P2 — Detector queueing and retry per GPU Worker</h3>
+<p>Main files: <code>orchestration/dispatch.py</code>, <code>orchestration/fail_fast.py</code>, <code>runs/gpu_worker.py</code>, <code>engines/detector.py</code>, <code>src/detector_worker/labelx_detector/service.py</code>.</p>
+<ul>
+<li>By default, limit one active inference per physical GPU endpoint; multiple configuration revisions pointing at one endpoint must share the limit.</li>
+<li>The slot-holding mechanism must be shared across processes/workers/runs, with an owner token, expiry, and recovery when a worker dies. Do not use an in-process RAM lock to coordinate the whole system.</li>
+<li>A shard without a slot stays in a resource-waiting state; do not hold a DB transaction or put a Celery process to sleep for long waiting.</li>
+<li>The worker still protects the GPU with a final lock. <code>worker_busy</code> is queue pressure and does not immediately fail the whole engine.</li>
+<li>Retry transient errors on a schedule with backoff/jitter, honoring a valid <code>Retry-After</code> and bounded by the deadline. The count of busy/wait events is separate from the count of real inferences and also needs a wait limit.</li>
+<li>Fix the fail-fast branch so it no longer skips transient-error recovery. Only permanent errors or exhausted limits are finalized; keep the results of successful shards.</li>
+<li>The slot hold time must fit the inference timeout. If it cannot be proven that the previous request has finished, do not open another inference; a client timeout does not mean the worker has stopped.</li>
+</ul>
+<p>Acceptance: two shards/two runs on the same endpoint do not contend for the GPU; a dead worker does not hold a slot forever; a transient 503 recovers without a manual retry click; no duplicate commits.</p>
+<h3 id="p3-phuc-hoi-vlm-theo-candidate-va-provider">P3 — VLM recovery per candidate and provider</h3>
+<p>Main files: <code>vlm/runner.py</code>, <code>orchestration/vlm_stage.py</code>, <code>orchestration/fail_fast.py</code>, <code>orchestration/runsync.py</code>, <code>runs/vlm_read.py</code>.</p>
+<ul>
+<li>Remove the behavior where one failed candidate drags all pending/running VLM work to failed.</li>
+<li>Keep bounded retry per candidate, using a durable schedule instead of keeping a worker asleep for long. Preserve max attempts and the budget of the published configuration.</li>
+<li>Limit concurrent requests per connection/provider, shared across runs; start conservatively with one concurrent request and adjust after a smoke test with data.</li>
+<li>When the provider has consecutive transient errors, pause sending and allow only one probe request after a cool-down. On recovery, resume the queue; at the deadline, finish as partial with unprocessed work recorded under the correct reason.</li>
+<li>Have an overall stage deadline and a maximum wait time, independent of the budget; the scheduler must recover waiting schedules after a restart.</li>
+<li>401/403 or a wrong configuration stops sending and reports the cause so operations can fix it. Parse/crop errors affect only the corresponding candidate.</li>
+<li>An in-flight request that returns 200 is recorded if the lease is still valid; cancel/deadline and the pinned revision are still honored.</li>
+<li>Manual retry processes only the selected portion; it does not rerun completed candidates and does not trigger other engines.</li>
+</ul>
+<p>Acceptance: a 200 → 503 → 200 sequence keeps all valid results; one candidate exhausting its retries does not turn the whole queue into failures; a prolonged provider outage ends as partial on time; budget is not double-counted.</p>
+<h3 id="p4-tien-o-that-va-loading-co-chuyen-ong">P4 — Real progress and loading with motion</h3>
+<p>Main files: <code>components/execution/AnalysisProgress.tsx</code>, <code>styles/labelx.css</code>, <code>lib/execution/api.ts</code>, the Analysis screens, and all places using <code>.lx-progress</code>/<code>role=progressbar</code>.</p>
+<ul>
+<li>Inventory every progress bar and loading state in use. Prioritize the overall Analysis bar, per-engine bars, and long operations; apply the same component/rules to the remaining loading bars.</li>
+<li>Separate operation loading from static metric bars. For example, a completed benchmark coverage bar is a metric and does not run an infinite animation.</li>
+<li>With a real total and count: keep the real percentage and add a moving shimmer/stripe over the processed portion; the percentage must not be advanced by a timer.</li>
+<li>Total unknown or preparing: an indeterminate bar moves along the track, with no fake percentage. A run at 0% still shows a clear activity indicator.</li>
+<li>Waiting for GPU/retry/provider: a light effect plus a specific explanatory sentence and the retry time if the backend provides it. Do not use the same "running" sentence for every state.</li>
+<li>Show processed/total, real failure count, unprocessed count, the time of the most recent progress, and the status of the progress-fetching connection.</li>
+<li>A successful poll does not mean the engine is alive. Use phase/deadline/backend activity to recognize a legitimate wait; if overdue or the data is stale, say so clearly instead of simply continuing the animation.</li>
+<li>When polling fails: keep the last figures, show "unable to update", and reduce/stop the motion that signals activity. Provide an action to refetch status; do not create a new run automatically.</li>
+<li>Completed/partial/failed/cancelled: stop the animation; 100% only means the process has ended, and it always carries a partial/failed label when needed.</li>
+<li>Support <code>prefers-reduced-motion</code>, <code>aria-valuenow</code> only when progress is determinable, <code>aria-valuetext</code>, and restrained <code>aria-live</code> announcements. Avoid per-second countdown announcements for screen readers.</li>
+<li>Prefer CSS animation on transform/opacity; avoid React timers for motion and avoid affecting pan/zoom in the review workspace.</li>
+<li>Read the local Next.js guidance per <code>src/frontend/AGENTS.md</code> before writing frontend code.</li>
+</ul>
+<p>Acceptance: users can tell running, waiting for resources, waiting for retry, lost updates, and finished apart. Reduced-motion still conveys full information; there is no fake percentage and no animation running forever on a final result.</p>
+<h2 id="4-kiem-thu-bat-buoc">4. Required testing</h2>
+<table>
+<thead>
+<tr>
+<th>Group</th>
+<th>Scenario</th>
+<th>Expected outcome</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>GPU</td>
+<td>Two runs send to the same GPU; busy then 200</td>
+<td>Queued, the engine does not fail as a whole, no duplicate inference</td>
+</tr>
+<tr>
+<td>GPU</td>
+<td>Wrong auth, inference error, network timeout</td>
+<td>Distinct error codes, correct retry per type, clear limits</td>
+</tr>
+<tr>
+<td>Recovery</td>
+<td>Worker dies, duplicate message, lease expires</td>
+<td>Waiting is restored correctly, no duplicate write or write by a stale owner</td>
+</tr>
+<tr>
+<td>VLM</td>
+<td>503 alternating with 200; one candidate exhausts its attempts</td>
+<td>Successful results are kept; work not yet called does not become a false failure</td>
+</tr>
+<tr>
+<td>VLM</td>
+<td>Long provider outage, wrong quota/auth</td>
+<td>Sending stops appropriately and partial is finalized on time</td>
+</tr>
+<tr>
+<td>VLM</td>
+<td>Cancel or fail one candidate while another request is in flight</td>
+<td>Cancel is honored; another candidate's failure does not lose valid results</td>
+</tr>
+<tr>
+<td>API</td>
+<td>Old run, retry of one engine, budget and counters</td>
+<td>Backward-compatible; no duplicate counting</td>
+</tr>
+<tr>
+<td>UI</td>
+<td>0%, unknown total, running, waiting for retry, lost poll, terminal</td>
+<td>Animation and labels match the state, figures are not fake</td>
+</tr>
+<tr>
+<td>UI</td>
+<td>Reduced-motion, keyboard, screen reader</td>
+<td>Information is accessible, no continuous announcements</td>
+</tr>
+</tbody>
+</table>
+<p>The backend runs against a separate PostgreSQL test DB because the project's migrations use PostgreSQL; do not use SQLite to conclude that the suite passes. Use a fake provider/worker to verify races, deadlines, and controlled errors before calling real models. Do not create additional Celery consumers/beat pointing at the broker under test: the test runtime must have its own queue/broker.</p>
+<p>Real smoke test after unit/integration tests: one small Detector batch and one VLM candidate using the chosen configuration; then increase load within limits. Switching providers or rerunning the whole dataset is a separate step. Record HTTP status, latency, attempts, result counts, and actual budget.</p>
+<h2 id="5-chia-pr-va-ban-giao">5. PR split and handover</h2>
+<ol>
+<li>Status contract and error diagnostics PR (P1); additive migration, keep compatibility.</li>
+<li>Detector orchestration/retry PR (P2), with concurrency and lease-recovery tests.</li>
+<li>VLM recovery PR (P3), with budget, fail-fast, cancel, and in-flight-result tests.</li>
+<li>Progress/loading PR (P4), following the P1 API; it can proceed alongside P2/P3 once the contract is agreed.</li>
+<li>Integration testing and smoke; document configuration, reconciliation logs, rollout/rollback.</li>
+</ol>
+<p>Each PR must pass the relevant tests before broadening to the full CI suite. Before runtime rollout, confirm the real revisions of the API/Celery/GPU Worker: the earlier cookie test instance used a worker from the main checkout through a shared broker, so it must not be regarded as an isolated engines environment.</p>
+<p>Rollout: check migrations and configuration; apply the new orchestration to new runs first; do not automatically edit old run results. If the GPU Worker needs replacing, deploy it separately and check the model/hash/device and client compatibility. Rollback does not delete data/evidence or roll back destructive migrations; runs holding leases must be drained/settled before replacing the scheduler.</p>
+<p>Done when: transient errors recover, a prolonged provider outage does not hang runs, valid results are not lost, the UI honestly shows state and motion, and the main worktree is not modified by this implementation work.</p>
+</article></main></body></html>

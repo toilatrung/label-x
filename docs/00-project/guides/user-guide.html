@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LabelX User Guide (MVP) — LabelX</title>
+<meta name="labelx:id" content="mvp-user-guide">
+<meta name="labelx:title" content="LabelX User Guide (MVP)">
+<meta name="labelx:type" content="guide">
+<meta name="labelx:domain" content="project">
+<meta name="labelx:module" content="user-guide">
+<meta name="labelx:tags" content="[user-guide, mvp, workflow, review, quality-gate]">
+<meta name="labelx:priority" content="1">
+<style>
+:root{--canvas:#f6f7f9;--surface:#fff;--sunken:#f3f4f6;--selected:#eef1f5;--border:#e3e6ea;
+--ink:#1a1d23;--muted:#4b5262;--subtle:#6b7280;--primary:#1f2933;--brand:#d1202d;--info:#1d5ea8;
+--warn:#8a5300;--warn-soft:#fdf2d8;--neutral-soft:#eceef2;
+--font:Inter,"Segoe UI",system-ui,-apple-system,sans-serif;--mono:"JetBrains Mono",ui-monospace,Consolas,monospace}
+*{box-sizing:border-box}body{margin:0;background:var(--canvas);color:var(--ink);font:15px/1.6 var(--font)}
+.top{position:sticky;top:0;z-index:5;height:48px;background:var(--primary);color:#fff;display:flex;align-items:center;
+gap:14px;padding:0 24px;font-size:13px}.logo{font-weight:800;font-size:17px}.logo b{color:var(--brand)}
+.top a{color:#cfd4dc;text-decoration:none}.top a:hover{color:#fff}.top .sp{flex:1}
+main{max-width:1100px;margin:24px auto;padding:0 24px 64px}
+article{background:var(--surface);border:1px solid var(--border);padding:8px 32px 28px}
+.meta{display:grid;grid-template-columns:120px 1fr;gap:2px 12px;font-size:12.5px;color:var(--subtle);
+border:1px solid var(--border);background:var(--sunken);padding:8px 12px;margin:16px 0}
+.meta b{color:var(--muted);font-weight:600}
+h1{font-size:24px;line-height:1.25;margin:20px 0 12px}h2{font-size:19px;margin:28px 0 8px;padding-bottom:6px;
+border-bottom:1px solid var(--border)}h3{font-size:16px;margin:22px 0 6px}h4{font-size:15px}
+a{color:var(--info)}code{font-family:var(--mono);font-size:.86em;background:var(--sunken);padding:1px 4px}
+pre{background:var(--sunken);border:1px solid var(--border);padding:10px 12px;overflow:auto}pre code{background:none;padding:0}
+table{border-collapse:collapse;width:100%;font-size:13.5px;margin:12px 0;display:block;overflow-x:auto}
+th{background:var(--sunken);text-align:left;font-size:12px;text-transform:uppercase;color:var(--subtle);font-weight:600}
+th,td{border:1px solid var(--border);padding:6px 8px;vertical-align:top}
+blockquote{margin:12px 0;padding:8px 14px;border-left:3px solid var(--warn);background:var(--warn-soft)}
+pre.mermaid{background:var(--surface);text-align:center;border:1px solid var(--border)}
+.toc{font-size:13px;border:1px solid var(--border);padding:8px 14px;margin:12px 0}
+.toc ul{margin:2px 0;padding-left:18px}
+ul.dir{columns:2;font-size:14px}
+.note{margin:12px 0;padding:8px 14px;border-left:3px solid var(--info);background:var(--selected)}
+ol.steps li{margin:4px 0}
+@media print{.top{display:none}article{border:0}}
+</style>
+</head>
+<body><header class="top"><span class="logo">Label<b>X</b></span><span>docs / 00-project / guides / user-guide</span><span class="sp"></span></header>
+<main><article>
+<div class="meta"><b>id</b><span>mvp-user-guide</span><b>title</b><span>LabelX User Guide (MVP)</span><b>type</b><span>guide</span><b>domain</b><span>project</span><b>module</b><span>user-guide</span><b>tags</b><span>[user-guide, mvp, workflow, review, quality-gate]</span><b>priority</b><span>1</span></div>
+<h1 id="huong-dan">LabelX User Guide (MVP)</h1>
+
+<h2 id="muc-dich">1. Purpose and scope</h2>
+<p>LabelX is a Quality Control module that runs alongside CVAT: <strong>annotation snapshot → check engines → frame ranking → review/adjudication → rework → Quality Gate → report</strong>. This document guides end users through that flow using the MVP features (charter M13 and <a href="../../01-business/use-cases.html">use cases UC-01…UC-14</a>).</p>
+<p>Data scope: bounding boxes (BDD100K, 10 classes) and three error groups: <strong>E1</strong> missing box, <strong>E2</strong> wrong class, <strong>E3</strong> duplicate box. Out of scope: temporal/track, polygon, video, writing annotations back to CVAT, RAG, a second Classifier, full Dataset release.</p>
+<blockquote><strong>Status.</strong> MVP acceptance has not yet been verified (UNVERIFIED). Some UI areas are built to the design but have no API yet and show the warning <em>"Chức năng vẫn chưa được kết nối với server"</em> (this feature is not yet connected to the server). The warning means that area cannot yet be used with real data; it is not an error on your side.</blockquote>
+<div class="toc"><strong>Contents</strong><ul>
+<li><a href="#nguyen-tac">2. Principles to know</a></li>
+<li><a href="#vai-tro">3. Roles and permissions</a></li>
+<li><a href="#bat-dau">4. Getting started: run the application and sign in</a></li>
+<li><a href="#luong">5. Workflow overview</a></li>
+<li><a href="#snapshot">6. Create a snapshot from CVAT (UC-01)</a></li>
+<li><a href="#phan-tich">7. Configure and run analysis (UC-02, UC-03)</a></li>
+<li><a href="#review">8. Review by priority queue (UC-04, UC-05)</a></li>
+<li><a href="#phan-xu">9. Escalation and adjudication (UC-06)</a></li>
+<li><a href="#rework">10. Rework and post-fix re-verification (UC-07)</a></li>
+<li><a href="#danh-gia">11. Reference, calibration, and KPI measurement (UC-08…UC-10)</a></li>
+<li><a href="#bao-cao">12. Reports and Quality Gate (UC-11, UC-14)</a></li>
+<li><a href="#guideline">13. Guidelines, permissions, and audit (UC-12, UC-13)</a></li>
+<li><a href="#man-hinh">14. Screen lookup table</a></li>
+<li><a href="#su-co">15. Troubleshooting common situations</a></li>
+</ul></div>
+
+<h2 id="nguyen-tac">2. Principles to know</h2>
+<ul>
+<li><strong>Humans decide.</strong> The engine only proposes candidates with evidence; the reviewer confirms, rejects, or escalates.</li>
+<li><strong>LabelX only reads CVAT.</strong> To fix an annotation, use the deep link to the exact job/frame in CVAT; LabelX never writes back.</li>
+<li><strong>Snapshots are immutable.</strong> Every analysis, ranking, and decision is tied to a snapshot revision (hash).</li>
+<li><strong>No evidence, no "clean" label.</strong> An engine that failed or has not run shows <code>Failed</code>, <code>Partial</code>, or <code>Not checked</code>; a frame lacking evidence carries a "missing evidence" flag, not a safe low score.</li>
+<li><strong>Permissions are enforced on the server.</strong> Menus merely hide inappropriate items; objects outside your assigned datasets return 403.</li>
+<li><strong>No self-review.</strong> The system skips frames you annotated yourself and refuses to save a decision if you are the job's assignee.</li>
+</ul>
+
+<h2 id="vai-tro">3. Roles and permissions</h2>
+<p>One person can hold several roles, each tied to assigned datasets. Full matrix: <a href="../../04-api/rbac-matrix.html">rbac-matrix.html</a>.</p>
+<table><thead><tr><th>Role</th><th>Main tasks in the MVP</th></tr></thead><tbody>
+<tr><td>Annotator</td><td>Receives rework requests, opens CVAT to fix, clicks "Fixed" (Đã sửa).</td></tr>
+<tr><td>Reviewer</td><td>Works through the queue, inspects evidence, decides, requests rework, verifies after the fix.</td></tr>
+<tr><td>QA Lead</td><td>Creates snapshots, runs analysis, adjudicates, builds/locks the reference, measures Recall@20%, checks the Quality Gate.</td></tr>
+<tr><td>QC Admin</td><td>Configures engines, thresholds, and guidelines; manages permissions and audit.</td></tr>
+<tr><td>Super Admin</td><td>Entire system.</td></tr>
+<tr><td>Product Owner</td><td>Measures baseline/assisted effort, views and exports the effectiveness report; does not review.</td></tr>
+<tr><td>Data/Model Owner</td><td>Monitors data and models in assigned datasets; does not review.</td></tr>
+</tbody></table>
+
+<h2 id="bat-dau">4. Getting started: run the application and sign in</h2>
+<p>For the development environment, follow <a href="../../../env-setup.html">env-setup.html</a>, then run at the repo root (Ubuntu/WSL):</p>
+<pre><code>make setup          # create .env, start Postgres/Redis/S3, install dependencies, migrate
+make dev-backend    # API: http://localhost:8000/api/docs/
+make dev-worker     # Celery worker (runs analysis)
+make dev-frontend   # UI: http://localhost:3000</code></pre>
+<p>The backend needs a CVAT token configured on the server side; users do not enter a CVAT token in the UI. Open <code>/login</code> and sign in with the account issued for your role. The LabelX session cookie is separate from the CVAT cookie. For per-role accounts, see <a href="../stakeholders.html">stakeholders.html</a>.</p>
+<div class="note">Interactive API documentation is at <code>/swagger</code> on the frontend and <code>/api/docs/</code> on the backend.</div>
+
+<h2 id="luong">5. Workflow overview</h2>
+<p>The navigation bar splits the flow into three groups; each group has a step bar for sequential progress.</p>
+<table><thead><tr><th>Group</th><th>Steps</th><th>Path</th></tr></thead><tbody>
+<tr><td>Analysis workflow</td><td>Snapshot → Analysis Configuration → Execution History</td><td><code>/analysis</code>, <code>/analysis/config</code>, <code>/analysis/history</code></td></tr>
+<tr><td>Review workflow</td><td>Queue → Image inspection → Rework tracking</td><td><code>/review</code>, <code>/review/workspace</code>, <code>/review/rework</code></td></tr>
+<tr><td>Acceptance workflow</td><td>Quality Report → Quality Gate → Release History</td><td><code>/reports</code>, <code>/reports/gate</code>, <code>/reports/releases</code></td></tr>
+</tbody></table>
+<p>The home page <code>/</code> summarizes quality per dataset and leads into each flow.</p>
+
+<h2 id="snapshot">6. Create a snapshot from CVAT (UC-01)</h2>
+<p><strong>Who:</strong> QA Lead (QC Admin configures scope and connection). <strong>Screens:</strong> Snapshot (<code>/analysis</code>), Snapshot History (<code>/analysis/snapshots</code>).</p>
+<ol class="steps">
+<li>Select the dataset and scope (project/task/job), then click <strong>Create snapshot</strong>.</li>
+<li>The system reads jobs, frames, annotations, and images through the CVAT API (read-only), normalizes them, and computes a hash per job and an overall hash.</li>
+<li>The system checks for drift: it re-reads each job's timestamp/hash.</li>
+<li>No drift: the snapshot is locked and shows its <em>revision hash</em>. Drift: the system releases the lock, reports the changed jobs, and lets you retry; no partial snapshot is created.</li>
+</ol>
+<ul>
+<li>Non-bounding-box annotations are skipped; their count is recorded in the snapshot report.</li>
+<li>CVAT does not respond or denies permission: the snapshot is <code>Failed</code>; existing snapshots are unaffected.</li>
+<li>A new snapshot cannot be created while that scope is being exported (409 <code>SCOPE_BUSY</code>).</li>
+<li>The dataset list is read directly from CVAT; when CVAT is not connected, the API returns 502 <code>BUSINESS_RULE_UNMET</code>.</li>
+</ul>
+
+<h2 id="phan-tich">7. Configure and run analysis (UC-02, UC-03)</h2>
+<p><strong>Who:</strong> QC Admin configures, QA Lead runs. <strong>Screens:</strong> Analysis Configuration (<code>/analysis/config</code>), Execution History (<code>/analysis/history</code>).</p>
+<h3 id="cau-hinh">7.1 Configure analysis</h3>
+<ol class="steps">
+<li>Open <strong>Analysis Configuration</strong>, choose the engine, model, thresholds, and configuration version. Click <strong>Create configuration version</strong> if you need a new version.</li>
+<li><strong>Publish</strong> the version. A published configuration cannot be edited; to change it, create a new version.</li>
+</ol>
+<h3 id="chay">7.2 Run analysis</h3>
+<ol class="steps">
+<li>Select a locked snapshot and a configuration version; review the time estimate and the scope each engine applies to; click <strong>Run</strong>.</li>
+<li>The system creates a QC Run (<code>Queued</code>), splits it into shards by frame, and puts them on the CPU/GPU queues.</li>
+<li>CPU workers run Schema/Taxonomy, Geometry, and Duplicate/Overlap. GPU workers run the Detector, then CPU runs matching against the annotations.</li>
+<li>When all shards finish, the system merges candidates into issues (deduplication), scores them, and ranks frames.</li>
+</ol>
+<h3 id="trang-thai-run">7.3 Read the results</h3>
+<table><thead><tr><th>Status</th><th>Meaning</th><th>What to do</th></tr></thead><tbody>
+<tr><td><code>Completed</code></td><td>All shards finished.</td><td>Move on to review.</td></tr>
+<tr><td><code>Partial</code></td><td>Some frames failed in one engine after retry.</td><td>Use <em>Retry failed</em>; frames lacking evidence are flagged separately.</td></tr>
+<tr><td><code>Failed</code></td><td>The run did not complete.</td><td>See the reason in Execution History and run again.</td></tr>
+<tr><td><code>Cancelled</code></td><td>You cancelled the run; finished results are kept.</td><td>Run again if needed.</td></tr>
+</tbody></table>
+<ul>
+<li>No Detector available: the "Independent model" engine is <code>Not checked</code>; the other engines still run.</li>
+<li>The Metric engine runs only when a locked Ground Truth exists for the scope; otherwise it is <code>Not checked</code> and no accuracy is shown.</li>
+<li>The coverage ledger shows what was checked (eligible/completed) and what was not.</li>
+</ul>
+<h3 id="xep-hang">7.4 Frame ranking</h3>
+<p>Each frame has exactly one tuple (risk score, rank, formula version). A frame with no candidates still gets a baseline score. The system also selects a <strong>random check</strong> slice, independent of the ranking, as a control.</p>
+
+<h2 id="review">8. Review by priority queue (UC-04, UC-05)</h2>
+<p><strong>Who:</strong> Reviewer. <strong>Screens:</strong> Queue (<code>/review</code>), Image Inspection (<code>/review/workspace</code>).</p>
+<h3 id="hang-doi">8.1 Pick up work</h3>
+<ol class="steps">
+<li>Open the <strong>Queue</strong> and choose <strong>By risk</strong> or <strong>Random check</strong>. You can filter and select multiple frames.</li>
+<li>The list shows frames by rank with the issue count, error group, and ranking reason.</li>
+<li>Click <strong>Start review</strong>. The system grants a <em>lease</em> on the next unheld frame and opens the Image Inspection screen.</li>
+</ol>
+<ul>
+<li>An expired lease returns the frame to the queue; acting within the frame extends the lease.</li>
+<li>If two people click at the same time, the second receives the next frame.</li>
+<li>The queue shows "no valid work left" when it is empty or only contains frames you annotated.</li>
+</ul>
+<h3 id="quyet-dinh">8.2 Inspect evidence and decide</h3>
+<ol class="steps">
+<li>The screen shows the image, the current annotation (solid lines), the Detector prediction (dashed lines), and the frame's issue list. Zooming the image does not scroll the page.</li>
+<li>Select an issue to see its evidence: class, confidence, IoU, violated rule, related guideline, and similar cases.</li>
+<li>Choose a decision: <strong>Confirm error</strong> (pick the error group and severity), <strong>Reject</strong>, <strong>Uncertain</strong>, or <strong>Escalate</strong>.</li>
+<li>For a confirmed error, click <strong>Request fix</strong> (see section 10).</li>
+<li>For an error with no candidate: click on the image region/object to create a manual issue (source is reviewer).</li>
+<li>Click <strong>Review done</strong>. The system saves the decision, decider, revision, reason, and time, and releases the lease.</li>
+</ol>
+<ul>
+<li>Lease expired or granted to someone else: the server refuses to save and you need to reacquire the frame.</li>
+<li>The snapshot gets a new revision while you review: the decision stays tied to the old revision and the system warns you.</li>
+<li>Only E1–E3 errors are matched against the reference for KPI; structural warnings, extra boxes, and boundary-fit errors are recorded but not counted in KPI.</li>
+</ul>
+
+<h2 id="phan-xu">9. Escalation and adjudication (UC-06)</h2>
+<p><strong>Who:</strong> QA Lead. <strong>Screen:</strong> Escalations (<code>/escalations</code>).</p>
+<ol class="steps">
+<li>Open a case in the <em>Escalated</em> or <em>Uncertain</em> state; see each reviewer's decision, the evidence, and the applicable rule.</li>
+<li>Choose <strong>Confirm error</strong>, <strong>Reject</strong>, or <strong>Guideline missing</strong>; select the correct label and rule and enter a reason.</li>
+<li>Choose <strong>Create fix request</strong> or <strong>Record only</strong>.</li>
+<li>The adjudication is stored as a <em>Decision Case</em> (versioned) for reviewers to look up later.</li>
+</ol>
+<p>When a guideline is missing, the system creates a <em>Guideline Gap</em> tied to the rule; the issue stays pending until the guideline has a new version.</p>
+
+<h2 id="rework">10. Rework and post-fix re-verification (UC-07)</h2>
+<p><strong>Who:</strong> Reviewer requests and verifies; Annotator fixes. <strong>Screen:</strong> Rework Tracking (<code>/review/rework</code>).</p>
+<ol class="steps">
+<li>The Reviewer (or QA Lead after adjudication) creates a fix request: what to do, severity, deadline, annotator.</li>
+<li>The Annotator opens the deep link to the exact job/frame in CVAT, fixes it, then clicks <strong>Fixed</strong> in LabelX.</li>
+<li>The system creates a new snapshot for the affected jobs and re-runs the relevant engines on the fixed frames (re-check).</li>
+<li>The Reviewer views the re-check result and chooses <strong>Pass</strong> or <strong>Fail</strong>.</li>
+<li>When all fix requests in scope have passed, the system creates a full-scope snapshot on the new revision and runs the final QC run.</li>
+</ol>
+<p>States on the tracking board: <em>Awaiting fix</em>, <em>Awaiting verification</em>, <em>Pass</em>, <em>Fail</em>. The deep link does not contain a CVAT token.</p>
+
+<h2 id="danh-gia">11. Reference, calibration, and KPI measurement (UC-08…UC-10)</h2>
+<p><strong>Screens:</strong> the Calibration &amp; Audit group (<code>/calibration/*</code>).</p>
+<table><thead><tr><th>Screen</th><th>Path</th><th>Used for</th><th>Main role</th></tr></thead><tbody>
+<tr><td>Ground Truth Benchmark</td><td><code>/calibration/benchmark</code></td><td>Build and lock the reference (GT + error set) of the evaluation set; view benchmark coverage.</td><td>QA Lead</td></tr>
+<tr><td>Calibration</td><td><code>/calibration/calibration</code></td><td>Calibrate probabilities per error group before the held-out run.</td><td>QA Lead, Data/Model Owner</td></tr>
+<tr><td>Audit Sampling</td><td><code>/calibration/audit-sampling</code></td><td>Sampling policy for independent checks, separate from ranking.</td><td>QA Lead</td></tr>
+<tr><td>Performance Evaluation</td><td><code>/calibration/performance</code></td><td>Measure <strong>Recall@20%</strong> (KPI-1) and baseline/assisted effort (KPI-2).</td><td>QA Lead, Product Owner</td></tr>
+</tbody></table>
+<ul>
+<li><strong>KPI-1:</strong> the share of independently verified errors that fall in the top 20% prioritized frames, on the held-out set.</li>
+<li><strong>KPI-2:</strong> the reduction in review effort, including handling of false alarms, adjudication, and post-fix re-verification; quality checked by non-inferiority.</li>
+<li>The person who builds the Ground Truth for an evaluation set may not view that set's ranking (403).</li>
+<li>KPI pass thresholds are fixed from baseline measurement before the held-out run; figures shown with too few samples are labelled <em>Insufficient samples</em> (Chưa đủ mẫu).</li>
+</ul>
+
+<h2 id="bao-cao">12. Reports and Quality Gate (UC-11, UC-14)</h2>
+<p><strong>Screens:</strong> Quality Report (<code>/reports</code>), Quality Gate (<code>/reports/gate</code>), Release History (<code>/reports/releases</code>).</p>
+<ol class="steps">
+<li>Open <strong>Quality Report</strong> to see effectiveness per run: KPIs, error counts by E1/E2/E3, coverage, and the <code>Not checked</code> portion. Export <strong>CSV</strong> when needed.</li>
+<li>Open <strong>Quality Gate</strong> to see the minimal gate: <em>Gate passed</em>, <em>Gate not yet checked</em>, or failed, with the reason for each condition.</li>
+<li>Release History only shows the gate status. Full Dataset release is outside the MVP.</li>
+</ol>
+<div class="note">The Quality Gate here is the application's quality gate (M13 only displays the gate), not a CI/deploy gate.</div>
+
+<h2 id="guideline">13. Guidelines, permissions, and audit (UC-12, UC-13)</h2>
+<ul>
+<li><strong>Models and Guidelines</strong> (<code>/configuration/guidelines</code>): look up guidelines, Decision Cases, and Guideline Gaps while reviewing.</li>
+<li><strong>Rules and Thresholds</strong> (<code>/configuration/rules-thresholds</code>): view and configure rules and thresholds (QC Admin).</li>
+<li><strong>Workflow and Permissions</strong> (<code>/configuration</code>): view the workflow and per-role permissions; every permission change and sign-in is audited.</li>
+</ul>
+
+<h2 id="man-hinh">14. Screen lookup table</h2>
+<table><thead><tr><th>Path</th><th>Screen</th><th>Use case</th></tr></thead><tbody>
+<tr><td><code>/login</code></td><td>Sign in</td><td>UC-13</td></tr>
+<tr><td><code>/</code></td><td>Quality overview per dataset</td><td>UC-01</td></tr>
+<tr><td><code>/analysis</code>, <code>/analysis/snapshots</code></td><td>Snapshot, Snapshot History</td><td>UC-01</td></tr>
+<tr><td><code>/analysis/config</code></td><td>Analysis Configuration</td><td>UC-02</td></tr>
+<tr><td><code>/analysis/history</code></td><td>Execution History</td><td>UC-02, UC-03</td></tr>
+<tr><td><code>/review</code></td><td>Queue (Review Queues)</td><td>UC-04</td></tr>
+<tr><td><code>/review/workspace</code></td><td>Image inspection (Review Workspace)</td><td>UC-05</td></tr>
+<tr><td><code>/escalations</code></td><td>Escalations, Adjudication</td><td>UC-06</td></tr>
+<tr><td><code>/review/rework</code></td><td>Rework tracking (Rework Tracking)</td><td>UC-07</td></tr>
+<tr><td><code>/calibration/*</code></td><td>Benchmark, Calibration, Audit Sampling, Performance</td><td>UC-08…UC-10</td></tr>
+<tr><td><code>/reports</code>, <code>/reports/gate</code>, <code>/reports/releases</code></td><td>Quality Report, Quality Gate, Release History</td><td>UC-11, UC-14</td></tr>
+<tr><td><code>/configuration/*</code></td><td>Guidelines, Rules and Thresholds, Permissions</td><td>UC-12, UC-13</td></tr>
+<tr><td><code>/swagger</code></td><td>API documentation</td><td>—</td></tr>
+</tbody></table>
+
+<h2 id="su-co">15. Troubleshooting common situations</h2>
+<table><thead><tr><th>Symptom</th><th>Common cause</th><th>Resolution</th></tr></thead><tbody>
+<tr><td>Empty dataset list or a 502 error when opening the home page</td><td>CVAT is not connected or the backend token is wrong.</td><td>Ask a QC Admin to check the CVAT connection on the backend.</td></tr>
+<tr><td>Drift reported when creating a snapshot</td><td>A job in CVAT changed while it was being read.</td><td>Wait for the annotator to stop editing, then create the snapshot again.</td></tr>
+<tr><td>Run in Partial state</td><td>The Detector failed on some frames.</td><td>Retry failed; frames lacking evidence are still shown separately.</td></tr>
+<tr><td>Review decision cannot be saved</td><td>Lease expired, granted to someone else, or you are the job's assignee.</td><td>Reacquire the frame from the queue; have someone else review your own frames.</td></tr>
+<tr><td>403 <code>OUT_OF_SCOPE</code></td><td>The object belongs to a dataset you are not assigned to.</td><td>Ask a QC Admin to assign your role to the correct dataset.</td></tr>
+<tr><td>A UI area shows "Chức năng vẫn chưa được kết nối với server" (not yet connected to the server)</td><td>That area has no API yet.</td><td>Not usable yet; follow the corresponding integration task.</td></tr>
+<tr><td>Metric shows no accuracy</td><td>No locked Ground Truth for the scope.</td><td>Build and lock the reference at <code>/calibration/benchmark</code>.</td></tr>
+</tbody></table>
+
+<h2 id="tai-lieu-lien-quan">Related documents</h2>
+<ul>
+<li><a href="../charter.html">charter.html</a> — scope, KPIs, constraints</li>
+<li><a href="../../01-business/use-cases.html">use-cases.html</a> — UC-01…UC-14 specification</li>
+<li><a href="../../04-api/rbac-matrix.html">rbac-matrix.html</a> — permission matrix</li>
+<li><a href="../../04-api/rest-api.html">rest-api.html</a> — REST API</li>
+<li><a href="../glossary.html">glossary.html</a> — glossary</li>
+</ul>
+</article></main></body></html>
